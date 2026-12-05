@@ -558,3 +558,29 @@ def test_a_resolution_error_redacts_the_link_and_keeps_it_on_attributes():
         direct_download_url(url)
     assert "SECRETTOKEN" not in str(info.value)
     assert info.value.url == url and info.value.provider == "onedrive"
+
+
+def test_no_built_in_reason_echoes_a_token_from_the_link():
+    from graze.share_links import resolve_share_url
+
+    for url in (
+        "https://drive.google.com/drive/folders/SECRETFOLDER",
+        "https://www.dropbox.com/scl/xx/SECRETTOK/f.mp4?rlkey=SECRETKEY",
+    ):
+        resolved = resolve_share_url(url)
+        assert resolved.reason is None or (
+            "SECRETFOLDER" not in resolved.reason
+            and "SECRETTOK" not in resolved.reason
+            and "SECRETKEY" not in resolved.reason
+        )
+
+
+def test_the_google_drive_helper_redacts_too():
+    import pytest
+
+    from graze.share_links import ShareLinkResolutionError
+    from graze.util import google_drive_download_url
+
+    with pytest.raises(ShareLinkResolutionError) as info:
+        google_drive_download_url("https://drive.google.com/drive/folders/SECRETFOLDER")
+    assert "SECRETFOLDER" not in str(info.value) and info.value.provider

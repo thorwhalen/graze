@@ -363,7 +363,7 @@ def resolve_dropbox(url: str) -> Optional[ResolvedShareLink]:
             reason=(
                 "Unrecognised Dropbox share-link form. graze knows /scl/fi/ and /s/ "
                 "(file) and /scl/fo/ and /sh/ (folder, downloads as a ZIP); this path "
-                f"is {path!r}. Measure what the link serves, then register an adapter "
+                "is not one of them (it is not echoed: it can carry the link's token). Measure what the link serves, then register an adapter "
                 "with add_share_link_resolver."
             ),
         )
@@ -523,7 +523,7 @@ def resolve_google_drive(url: str) -> Optional[ResolvedShareLink]:
             reason=(
                 "Google Drive folder links have no direct-download URL: enumerating "
                 "a folder needs the Drive API (files.list with "
-                f"q=\"'{folder_id}' in parents\") and a credential. graze refuses "
+                "q=\"'<folder id>' in parents\") and a credential. graze refuses "
                 "rather than resolve a folder id as if it were a file id."
             ),
         )

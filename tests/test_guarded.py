@@ -266,8 +266,9 @@ class TestRedirects:
             seen["absent.example"]
         )
         assert "10.0.0.5" not in str(seen["internal.example"])
+        assert seen["absent.example"].__cause__ is None  # nothing in the chain says why
 
-    def test_the_first_url_keeps_its_own_failure_class(self, recorder):
+    def test_the_first_url_keeps_its_own_failure_class_as_documented(self, recorder):
         def resolver(host, port):
             raise socket.gaierror(socket.EAI_NONAME, "unknown")
 

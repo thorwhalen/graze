@@ -303,7 +303,12 @@ def _resolve_and_check(
     On a redirect hop (``redirected``) a name that does not resolve is refused exactly
     as a name that resolves to a forbidden address is (same class, same wording): the
     redirect target is chosen by the remote server, and a surface that echoes the class
-    or the message would otherwise tell internal names from absent ones.
+    or the message would otherwise tell internal names from absent ones. Only the class
+    and the message are meant to be shown: ``address`` (set for a forbidden address) is
+    for the operator. The first URL keeps ``FetchFailed`` for a name that does not
+    resolve, because it is the caller's own input and a typo is worth naming: a surface
+    that fetches URLs typed by untrusted users must collapse ``FetchFailed`` and
+    ``UnsafeTarget`` itself.
 
     One disallowed address refuses the whole host: a name answering both a public and
     a private address is exactly what a rebinding attack looks like.
@@ -320,7 +325,7 @@ def _resolve_and_check(
             ) from e
         except (OSError, UnicodeError) as e:
             if redirected:
-                raise _not_allowed(url) from e
+                raise _not_allowed(url) from None
             raise FetchFailed(
                 f"cannot resolve host {host!r} of {redact_url(url)}", url=url
             ) from e
