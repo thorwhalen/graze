@@ -280,6 +280,12 @@
 <span class="sd">meant to be shown. Errors raised by :mod:`graze.guarded` itself still carry the full URL and</span>
 <span class="sd">the resolved address, so a web surface should word those itself rather than echo them.</span>
 
+<span class="sd">A provider whose download URL cannot be computed from the link, only asked for (iCloud's</span>
+<span class="sd">CloudKit ``records/resolve``), plugs in as a *lookup* (``lookups={'icloud': fn}``). The lookup</span>
+<span class="sd">gets the unresolved link and an ``opener`` that is :func:`guarded_open` with this call's options,</span>
+<span class="sd">so its request has the same address policy, byte and time budgets and test connector as the file's</span>
+<span class="sd">own fetch; it returns a resolved :class:`ResolvedShareLink`. Without a lookup nothing changes.</span>
+
 <span class="sd">Every keyword argument of :func:`graze.guarded.guarded_open` passes through (``max_bytes``,</span>
 <span class="sd">``timeout``, ``is_allowed_address``, ``connector``...), so tests and self-hosted setups</span>
 <span class="sd">use the same seams.</span>
@@ -289,8 +295,8 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">BinaryIO</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">unquote</span><span class="p">,</span> <span class="n">urlsplit</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">graze.content_kind</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -299,8 +305,14 @@
     <span class="n">assert_content_kind</span><span class="p">,</span>
     <span class="n">sniff_content_family</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">graze.guarded</span><span class="w"> </span><span class="kn">import</span> <span class="n">GuardedFetchError</span><span class="p">,</span> <span class="n">HTTPStatusError</span><span class="p">,</span> <span class="n">guarded_open</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">graze.guarded</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GuardedFetchError</span><span class="p">,</span>
+    <span class="n">GuardedResponse</span><span class="p">,</span>
+    <span class="n">HTTPStatusError</span><span class="p">,</span>
+    <span class="n">guarded_open</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">graze.share_links</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ResolvedShareLink</span><span class="p">,</span>
     <span class="n">ShareLinkKind</span><span class="p">,</span>
     <span class="n">ShareLinkResolutionError</span><span class="p">,</span>
     <span class="n">ShareLinkResolver</span><span class="p">,</span>
@@ -308,8 +320,25 @@
     <span class="n">resolve_share_url</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"FetchedMedia"</span><span class="p">,</span> <span class="s2">"fetch_media"</span><span class="p">,</span> <span class="s2">"FETCH_MEDIA_ERRORS"</span><span class="p">,</span> <span class="s2">"DFLT_REFUSE"</span><span class="p">,</span> <span class="s2">"redact_url"</span><span class="p">,</span> <span class="s2">"clean_filename"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"FetchedMedia"</span><span class="p">,</span>
+    <span class="s2">"ShareLinkLookup"</span><span class="p">,</span>
+    <span class="s2">"fetch_media"</span><span class="p">,</span>
+    <span class="s2">"FETCH_MEDIA_ERRORS"</span><span class="p">,</span>
+    <span class="s2">"DFLT_REFUSE"</span><span class="p">,</span>
+    <span class="s2">"redact_url"</span><span class="p">,</span>
+    <span class="s2">"clean_filename"</span><span class="p">,</span>
+<span class="p">]</span>
 
+<span class="c1">#: A lookup: the unresolved link and an opener in, the resolved link out. The opener is</span>
+<span class="c1">#: ``guarded_open`` fixed to this call's policy and budgets (it takes only ``method``,</span>
+<span class="c1">#: ``headers``, ``body``, ``raise_for_status``) and closes what it opened when the lookup ends.</span>
+<span class="c1">#: The lookup raises, or returns a link still unresolved, to refuse.</span>
+<span class="n">ShareLinkLookup</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span>
+    <span class="p">[</span><span class="n">ResolvedShareLink</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">GuardedResponse</span><span class="p">]],</span> <span class="n">ResolvedShareLink</span>
+<span class="p">]</span>
+<span class="c1">#: Bytes per write when streaming to a ``sink``.</span>
+<span class="n">SINK_CHUNK_BYTES</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">16</span>
 <span class="c1">#: What :func:`fetch_media` raises on purpose; catch this tuple at a surface.</span>
 <span class="n">FETCH_MEDIA_ERRORS</span> <span class="o">=</span> <span class="p">(</span><span class="n">ShareLinkResolutionError</span><span class="p">,</span> <span class="n">ContentKindMismatch</span><span class="p">,</span> <span class="n">GuardedFetchError</span><span class="p">)</span>
 <span class="c1">#: Content families refused whatever ``expect_kind`` is: a web page is the share host's</span>
@@ -351,12 +380,18 @@
 <span class="sd">    ('passwd', '', 'ab.mp3')</span>
 <span class="sd">    """</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">))</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">name</span> <span class="k">if</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Cf"</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">name</span> <span class="k">if</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Cf"</span><span class="p">)</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="s2">".."</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_FILENAME_CHARS</span><span class="p">:</span>
         <span class="n">stem</span><span class="p">,</span> <span class="n">dot</span><span class="p">,</span> <span class="n">ext</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-        <span class="n">keep</span> <span class="o">=</span> <span class="n">MAX_FILENAME_CHARS</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">dot</span> <span class="o">+</span> <span class="n">ext</span><span class="p">)</span> <span class="k">if</span> <span class="n">dot</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">ext</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">16</span> <span class="k">else</span> <span class="n">MAX_FILENAME_CHARS</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">MAX_FILENAME_CHARS</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">dot</span> <span class="o">+</span> <span class="n">ext</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">dot</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">ext</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">16</span>
+            <span class="k">else</span> <span class="n">MAX_FILENAME_CHARS</span>
+        <span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">stem</span><span class="p">[:</span><span class="n">keep</span><span class="p">]</span> <span class="o">+</span> <span class="n">dot</span> <span class="o">+</span> <span class="n">ext</span><span class="p">)</span> <span class="k">if</span> <span class="n">dot</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">ext</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">16</span> <span class="k">else</span> <span class="n">name</span><span class="p">[:</span><span class="n">keep</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">name</span></div>
 
@@ -368,23 +403,34 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">FetchedMedia</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The bytes of one fetched file, and what is known about them."""</span>
 
-    <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1">#: from Content-Disposition, else the URL's last path segment ('' if none)</span>
+    <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+        <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>  <span class="c1">#: the body; empty when it was streamed to a ``sink``</span>
+    <span class="n">filename</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">str</span>  <span class="c1">#: from Content-Disposition, else the URL's last path segment ('' if none)</span>
+    <span class="p">)</span>
     <span class="n">content_type</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1">#: as the server declared it ('' if it did not)</span>
     <span class="n">url</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1">#: the final URL, after redirects</span>
     <span class="n">provider</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1">#: the share-link provider ('dropbox', 'google_drive'...) or 'http'</span>
+    <span class="n">streamed_size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1">#: bytes written to the ``sink``, when given</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">streamed_size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">streamed_size</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_filename</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="o">*</span><span class="n">urls</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The file name the server gave (RFC 6266, ``filename*`` included), else the URL's."""</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="n">clean_filename</span><span class="p">(</span><span class="n">headers</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="s2">"get_filename"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_filename</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="o">*</span><span class="n">urls</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">link_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The server's name (RFC 6266, ``filename*`` included), else the link's own, else the URL's."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">clean_filename</span><span class="p">(</span><span class="n">headers</span><span class="o">.</span><span class="n">get_filename</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="s2">"get_filename"</span><span class="p">)</span>
+        <span class="k">else</span> <span class="s2">""</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">name</span>
+    <span class="k">if</span> <span class="n">link_name</span> <span class="o">:=</span> <span class="n">clean_filename</span><span class="p">(</span><span class="n">link_name</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">link_name</span>
     <span class="k">for</span> <span class="n">url</span> <span class="ow">in</span> <span class="n">urls</span><span class="p">:</span>
         <span class="n">segment</span> <span class="o">=</span> <span class="n">clean_filename</span><span class="p">(</span><span class="n">unquote</span><span class="p">(</span><span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="o">.</span><span class="n">path</span><span class="p">))</span>
         <span class="k">if</span> <span class="s2">"."</span> <span class="ow">in</span> <span class="n">segment</span><span class="p">:</span>
@@ -397,6 +443,80 @@
     <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_bytes</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Read from ``chunks`` until ``wanted`` bytes or the end; any surplus stays in the result."""</span>
+    <span class="n">head</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
+    <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">:</span>
+        <span class="n">head</span> <span class="o">+=</span> <span class="n">chunk</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">wanted</span><span class="p">:</span>
+            <span class="k">break</span>
+    <span class="k">return</span> <span class="n">head</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_look_up</span><span class="p">(</span>
+    <span class="n">resolved</span><span class="p">:</span> <span class="n">ResolvedShareLink</span><span class="p">,</span> <span class="n">lookup</span><span class="p">:</span> <span class="n">ShareLinkLookup</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResolvedShareLink</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run a provider's lookup through a guarded opener; what it raises becomes a declared error.</span>
+
+<span class="sd">    The opener takes the request keywords only (``method``, ``headers``, ``body``,</span>
+<span class="sd">    ``raise_for_status``): the address policy, ports, budgets and connector are this call's and</span>
+<span class="sd">    a lookup cannot loosen them. Whatever it opens is closed when the lookup ends. The lookup's</span>
+<span class="sd">    own :class:`ShareLinkResolutionError` is shown as it is (its message is meant for the</span>
+<span class="sd">    person); the guard's errors, which carry the full URL and address, are worded here.</span>
+<span class="sd">    """</span>
+    <span class="n">opened</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">GuardedResponse</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">opener</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"GET"</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">raise_for_status</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="n">guarded_open</span><span class="p">(</span>
+            <span class="n">url</span><span class="p">,</span>
+            <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
+            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
+            <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
+            <span class="n">raise_for_status</span><span class="o">=</span><span class="n">raise_for_status</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">options</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">opened</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">response</span>
+
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">redact_url</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">lookup</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">opener</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">ShareLinkResolutionError</span><span class="p">:</span>
+        <span class="k">raise</span>
+    <span class="k">except</span> <span class="n">HTTPStatusError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="n">_NOT_PUBLIC_STATUSES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link is not public (HTTP </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">): set it "</span>
+                <span class="sa">f</span><span class="s2">"to 'anyone with the link' and try again."</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): HTTP </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">response</span> <span class="ow">in</span> <span class="n">opened</span><span class="p">:</span>
+            <span class="n">response</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">ResolvedShareLink</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): the lookup "</span>
+            <span class="sa">f</span><span class="s2">"returned </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, not a ResolvedShareLink."</span>
+        <span class="p">)</span>
+    <span class="c1"># the provider stays the one the link was recognised as</span>
+    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refuse_folder</span><span class="p">(</span><span class="n">resolved</span><span class="p">:</span> <span class="n">ResolvedShareLink</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">FOLDER</span><span class="p">,</span> <span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">ARCHIVE</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link is a folder; share the single file instead "</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">)."</span>
+        <span class="p">)</span>
+
+
 <div class="viewcode-block" id="fetch_media">
 <a class="viewcode-back" href="../../_autosummary/graze.media.html#graze.media.fetch_media">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">fetch_media</span><span class="p">(</span>
@@ -405,6 +525,8 @@
     <span class="n">expect_kind</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">refuse</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_REFUSE</span><span class="p">,</span>
     <span class="n">resolvers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ShareLinkResolver</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">lookups</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ShareLinkLookup</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sink</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">BinaryIO</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">guarded_open_options</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FetchedMedia</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Fetch the one file ``url`` points at (a share link or a plain URL).</span>
@@ -416,6 +538,15 @@
 <span class="sd">            see :mod:`graze.content_kind`); unrecognised bytes pass.</span>
 <span class="sd">        refuse: Content families refused in any case (default :data:`DFLT_REFUSE`).</span>
 <span class="sd">        resolvers: Share-link adapters (default: :data:`graze.share_links.share_link_resolvers`).</span>
+<span class="sd">        lookups: Per provider, a :data:`ShareLinkLookup` that turns a link the resolvers</span>
+<span class="sd">            could not (``direct_url is None``) into one that can be fetched, through the</span>
+<span class="sd">            same guard as the file itself. Folder links never reach it.</span>
+<span class="sd">        sink: A binary file-like (a ``SpooledTemporaryFile``, an open file): the body is</span>
+<span class="sd">            written to it in chunks, after the first bytes have passed the content checks, so</span>
+<span class="sd">            a large file never sits in memory. ``FetchedMedia.data`` is then ``b''`` (test</span>
+<span class="sd">            ``streamed_size is not None``, not ``data``) and ``size`` counts the bytes written.</span>
+<span class="sd">            A failure part-way (a budget, the network, the sink's own ``OSError``) leaves the</span>
+<span class="sd">            partial write in the sink: it is the caller's to discard.</span>
 <span class="sd">        **guarded_open_options: Passed to :func:`graze.guarded.guarded_open`.</span>
 
 <span class="sd">    An HTML page and an empty body are always refused when ``expect_kind`` is given (that is</span>
@@ -431,16 +562,17 @@
         <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_share_url</span><span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">resolvers</span><span class="o">=</span><span class="n">resolvers</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">ShareLinkResolutionError</span><span class="p">:</span>
         <span class="k">raise</span>
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a malformed URL (urlsplit), or a resolver's own failure</span>
+    <span class="k">except</span> <span class="p">(</span>
+        <span class="ne">Exception</span>
+    <span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a malformed URL (urlsplit), or a resolver's own failure</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"That is not a link that can be fetched (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)."</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="n">_refuse_folder</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">lookups</span> <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">provider</span> <span class="ow">in</span> <span class="n">lookups</span><span class="p">:</span>
+        <span class="n">resolved</span> <span class="o">=</span> <span class="n">_look_up</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">lookups</span><span class="p">[</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">],</span> <span class="n">guarded_open_options</span><span class="p">)</span>
+        <span class="n">_refuse_folder</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span>
     <span class="n">shown</span> <span class="o">=</span> <span class="n">redact_url</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">FOLDER</span><span class="p">,</span> <span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">ARCHIVE</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link is a folder; share the single file instead "</span>
-            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">)."</span>
-        <span class="p">)</span>
     <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Cannot fetch this </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span>
@@ -463,29 +595,55 @@
                 <span class="n">family</span><span class="o">=</span><span class="s2">"html"</span><span class="p">,</span>
                 <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">data</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">sink</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+            <span class="n">chunks</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>  <span class="c1"># read enough to sniff, write only once the checks pass</span>
+            <span class="n">chunks</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">iter_chunks</span><span class="p">(</span><span class="n">SINK_CHUNK_BYTES</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">_first_bytes</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">SNIFF_BYTES</span><span class="p">)</span>
         <span class="n">declared</span> <span class="o">=</span> <span class="n">_content_type</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">data</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2"> answered with an empty file."</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2"> answered with an empty file."</span><span class="p">,</span>
+                <span class="n">family</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">head</span> <span class="o">=</span> <span class="n">data</span><span class="p">[:</span><span class="n">SNIFF_BYTES</span><span class="p">]</span>
         <span class="n">family</span> <span class="o">=</span> <span class="n">sniff_content_family</span><span class="p">(</span><span class="n">head</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">family</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">declared</span> <span class="ow">in</span> <span class="n">_TEXT_TYPES</span><span class="p">:</span>
-            <span class="n">family</span> <span class="o">=</span> <span class="s2">"html"</span>  <span class="c1"># a page or a message the sniffer could not place: not media</span>
+            <span class="n">family</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">"html"</span>  <span class="c1"># a page or a message the sniffer could not place: not media</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">family</span> <span class="ow">in</span> <span class="n">refuse</span> <span class="ow">or</span> <span class="p">(</span><span class="n">expect_kind</span> <span class="ow">and</span> <span class="n">family</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">):</span>
             <span class="c1"># assert_content_kind words the html and archive cases for the person</span>
             <span class="k">if</span> <span class="n">family</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">:</span>
                 <span class="n">head</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"&lt;!doctype html&gt;"</span>
             <span class="n">assert_content_kind</span><span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span> <span class="ow">or</span> <span class="s2">"media"</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">shown</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">family</span><span class="si">}</span><span class="s2"> bytes from </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="n">family</span><span class="p">,</span> <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span>
+                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">family</span><span class="si">}</span><span class="s2"> bytes from </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">family</span><span class="o">=</span><span class="n">family</span><span class="p">,</span>
+                <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">expect_kind</span><span class="p">:</span>
             <span class="n">assert_content_kind</span><span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">shown</span><span class="p">)</span>
+        <span class="n">streamed</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">sink</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">streamed</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="n">sink</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">:</span>
+                <span class="n">streamed</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+                <span class="n">sink</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
         <span class="k">return</span> <span class="n">FetchedMedia</span><span class="p">(</span>
             <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
-            <span class="n">filename</span><span class="o">=</span><span class="n">_filename</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">url</span><span class="p">,</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span><span class="p">,</span> <span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">),</span>
+            <span class="n">streamed_size</span><span class="o">=</span><span class="n">streamed</span><span class="p">,</span>
+            <span class="n">filename</span><span class="o">=</span><span class="n">_filename</span><span class="p">(</span>
+                <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">,</span>
+                <span class="n">response</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+                <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span><span class="p">,</span>
+                <span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+                <span class="n">link_name</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">filename</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="p">),</span>
             <span class="n">content_type</span><span class="o">=</span><span class="n">declared</span><span class="p">,</span>
             <span class="n">url</span><span class="o">=</span><span class="n">response</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
             <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
@@ -519,7 +677,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e6adf981"></script>
+</div><script src="../../_static/documentation_options.js?v=0e8eb831"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

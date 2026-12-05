@@ -439,7 +439,7 @@ describes <em>fetchable web resources</em>, and unknown schemes are not that.</p
 
 <dl class="py class">
 <dt class="sig sig-object py" id="graze.share_links.ResolvedShareLink">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.share_links.</span></span><span class="sig-name descname"><span class="pre">ResolvedShareLink</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provider</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direct_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_endpoint</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/share_links.html#ResolvedShareLink"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.share_links.ResolvedShareLink" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.share_links.</span></span><span class="sig-name descname"><span class="pre">ResolvedShareLink</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provider</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direct_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_endpoint</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/share_links.html#ResolvedShareLink"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.share_links.ResolvedShareLink" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What a share URL denotes, and how (or whether) to fetch it.</p>
 <dl class="field-list simple">
@@ -461,6 +461,9 @@ download endpoint an HTML body is almost never the content: it is the
 sign-in, preview or virus-scan page (the exception is a shared file
 that is itself <code class="docutils literal notranslate"><span class="pre">.html</span></code>). Set by the adapter, which knows
 the forms; <code class="docutils literal notranslate"><span class="pre">False</span></code> means “not known to be one”, not “is a page”.</p></li>
+<li><p><strong>filename</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The file’s name when the link carries it outside the download’s
+own headers (iCloud keeps it in the <code class="docutils literal notranslate"><span class="pre">#fragment</span></code>); <code class="docutils literal notranslate"><span class="pre">fetch_media</span></code> uses it
+when the response names none.</p></li>
 </ul>
 </dd>
 </dl>
@@ -869,7 +872,7 @@ extend it with <a class="reference internal" href="#graze.share_links.add_share_
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=e6adf981"></script>
+</div><script src="../_static/documentation_options.js?v=0e8eb831"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

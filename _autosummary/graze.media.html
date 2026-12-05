@@ -289,6 +289,11 @@ person who pasted the link:</p>
 segment): share links carry bearer secrets in their path and query, and these messages are
 meant to be shown. Errors raised by <a class="reference internal" href="graze.guarded.html#module-graze.guarded" title="graze.guarded"><code class="xref py py-mod docutils literal notranslate"><span class="pre">graze.guarded</span></code></a> itself still carry the full URL and
 the resolved address, so a web surface should word those itself rather than echo them.</p>
+<p>A provider whose download URL cannot be computed from the link, only asked for (iCloud’s
+CloudKit <code class="docutils literal notranslate"><span class="pre">records/resolve</span></code>), plugs in as a <em>lookup</em> (<code class="docutils literal notranslate"><span class="pre">lookups={'icloud':</span> <span class="pre">fn}</span></code>). The lookup
+gets the unresolved link and an <code class="docutils literal notranslate"><span class="pre">opener</span></code> that is <code class="xref py py-func docutils literal notranslate"><span class="pre">guarded_open()</span></code> with this call’s options,
+so its request has the same address policy, byte and time budgets and test connector as the file’s
+own fetch; it returns a resolved <code class="xref py py-class docutils literal notranslate"><span class="pre">ResolvedShareLink</span></code>. Without a lookup nothing changes.</p>
 <p>Every keyword argument of <a class="reference internal" href="graze.guarded.html#graze.guarded.guarded_open" title="graze.guarded.guarded_open"><code class="xref py py-func docutils literal notranslate"><span class="pre">graze.guarded.guarded_open()</span></code></a> passes through (<code class="docutils literal notranslate"><span class="pre">max_bytes</span></code>,
 <code class="docutils literal notranslate"><span class="pre">timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">is_allowed_address</span></code>, <code class="docutils literal notranslate"><span class="pre">connector</span></code>…), so tests and self-hosted setups
 use the same seams.</p>
@@ -296,10 +301,13 @@ use the same seams.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#graze.media.FETCH_MEDIA_ERRORS" title="graze.media.FETCH_MEDIA_ERRORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FETCH_MEDIA_ERRORS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#graze.media.ShareLinkLookup" title="graze.media.ShareLinkLookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShareLinkLookup</span></code></a></p></td>
+<td><p>the unresolved link and an opener in, the resolved link out.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#graze.media.FETCH_MEDIA_ERRORS" title="graze.media.FETCH_MEDIA_ERRORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FETCH_MEDIA_ERRORS</span></code></a></p></td>
 <td><p>What <a class="reference internal" href="#graze.media.fetch_media" title="graze.media.fetch_media"><code class="xref py py-func docutils literal notranslate"><span class="pre">fetch_media()</span></code></a> raises on purpose; catch this tuple at a surface.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#graze.media.DFLT_REFUSE" title="graze.media.DFLT_REFUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_REFUSE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#graze.media.DFLT_REFUSE" title="graze.media.DFLT_REFUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_REFUSE</span></code></a></p></td>
 <td><p>a web page is the share host's sign-in or preview page, an archive is a folder link's ZIP.</p></td>
 </tr>
 </tbody>
@@ -351,7 +359,7 @@ sign-in or preview page, an archive is a folder link’s ZIP.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="graze.media.FetchedMedia">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.media.</span></span><span class="sig-name descname"><span class="pre">FetchedMedia</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">content_type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provider</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/media.html#FetchedMedia"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.media.FetchedMedia" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.media.</span></span><span class="sig-name descname"><span class="pre">FetchedMedia</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">content_type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provider</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streamed_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/media.html#FetchedMedia"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.media.FetchedMedia" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The bytes of one fetched file, and what is known about them.</p>
 <dl class="field-list simple">
@@ -360,6 +368,12 @@ sign-in or preview page, an archive is a folder link’s ZIP.</p>
 <dt class="sig sig-object py" id="graze.media.FetchedMedia.content_type">
 <span class="sig-name descname"><span class="pre">content_type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#graze.media.FetchedMedia.content_type" title="Link to this definition">¶</a></dt>
 <dd><p>as the server declared it (’’ if it did not)</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="graze.media.FetchedMedia.data">
+<span class="sig-name descname"><span class="pre">data</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span><a class="headerlink" href="#graze.media.FetchedMedia.data" title="Link to this definition">¶</a></dt>
+<dd><p>the body; empty when it was streamed to a <code class="docutils literal notranslate"><span class="pre">sink</span></code></p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -375,11 +389,32 @@ sign-in or preview page, an archive is a folder link’s ZIP.</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="graze.media.FetchedMedia.streamed_size">
+<span class="sig-name descname"><span class="pre">streamed_size</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><span class="pre">Optional</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#graze.media.FetchedMedia.streamed_size" title="Link to this definition">¶</a></dt>
+<dd><p>bytes written to the <code class="docutils literal notranslate"><span class="pre">sink</span></code>, when given</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="graze.media.FetchedMedia.url">
 <span class="sig-name descname"><span class="pre">url</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#graze.media.FetchedMedia.url" title="Link to this definition">¶</a></dt>
 <dd><p>the final URL, after redirects</p>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="graze.media.ShareLinkLookup">
+<span class="sig-prename descclassname"><span class="pre">graze.media.</span></span><span class="sig-name descname"><span class="pre">ShareLinkLookup</span></span><a class="headerlink" href="#graze.media.ShareLinkLookup" title="Link to this definition">¶</a></dt>
+<dd><p>the unresolved link and an opener in, the resolved link out. The opener is
+<code class="docutils literal notranslate"><span class="pre">guarded_open</span></code> fixed to this call’s policy and budgets (it takes only <code class="docutils literal notranslate"><span class="pre">method</span></code>,
+<code class="docutils literal notranslate"><span class="pre">headers</span></code>, <code class="docutils literal notranslate"><span class="pre">body</span></code>, <code class="docutils literal notranslate"><span class="pre">raise_for_status</span></code>) and closes what it opened when the lookup ends.
+The lookup raises, or returns a link still unresolved, to refuse.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A lookup</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference internal" href="graze.share_links.html#graze.share_links.ResolvedShareLink" title="graze.share_links.ResolvedShareLink"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResolvedShareLink</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[…], <a class="reference internal" href="graze.guarded.html#graze.guarded.GuardedResponse" title="graze.guarded.GuardedResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedResponse</span></code></a>]], <a class="reference internal" href="graze.share_links.html#graze.share_links.ResolvedShareLink" title="graze.share_links.ResolvedShareLink"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResolvedShareLink</span></code></a>]</p>
 </dd></dl>
 
 <dl class="py function">
@@ -399,7 +434,7 @@ sign-in or preview page, an archive is a folder link’s ZIP.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.media.fetch_media">
-<span class="sig-prename descclassname"><span class="pre">graze.media.</span></span><span class="sig-name descname"><span class="pre">fetch_media</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refuse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('html',</span> <span class="pre">'archive')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolvers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">guarded_open_options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/media.html#fetch_media"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.media.fetch_media" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">graze.media.</span></span><span class="sig-name descname"><span class="pre">fetch_media</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refuse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('html',</span> <span class="pre">'archive')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolvers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lookups</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sink</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">guarded_open_options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/media.html#fetch_media"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.media.fetch_media" title="Link to this definition">¶</a></dt>
 <dd><p>Fetch the one file <code class="docutils literal notranslate"><span class="pre">url</span></code> points at (a share link or a plain URL).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -410,6 +445,15 @@ of another family are refused (audio and video containers pass for each other,
 see <a class="reference internal" href="graze.content_kind.html#module-graze.content_kind" title="graze.content_kind"><code class="xref py py-mod docutils literal notranslate"><span class="pre">graze.content_kind</span></code></a>); unrecognised bytes pass.</p></li>
 <li><p><strong>refuse</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Content families refused in any case (default <a class="reference internal" href="#graze.media.DFLT_REFUSE" title="graze.media.DFLT_REFUSE"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_REFUSE</span></code></a>).</p></li>
 <li><p><strong>resolvers</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="graze.share_links.html#graze.share_links.ResolvedShareLink" title="graze.share_links.ResolvedShareLink"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResolvedShareLink</span></code></a>]]]]</span>) – Share-link adapters (default: <a class="reference internal" href="graze.share_links.html#graze.share_links.share_link_resolvers" title="graze.share_links.share_link_resolvers"><code class="xref py py-data docutils literal notranslate"><span class="pre">graze.share_links.share_link_resolvers</span></code></a>).</p></li>
+<li><p><strong>lookups</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference internal" href="graze.share_links.html#graze.share_links.ResolvedShareLink" title="graze.share_links.ResolvedShareLink"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResolvedShareLink</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference internal" href="graze.guarded.html#graze.guarded.GuardedResponse" title="graze.guarded.GuardedResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedResponse</span></code></a>]], <a class="reference internal" href="graze.share_links.html#graze.share_links.ResolvedShareLink" title="graze.share_links.ResolvedShareLink"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResolvedShareLink</span></code></a>]]]</span>) – Per provider, a <a class="reference internal" href="#graze.media.ShareLinkLookup" title="graze.media.ShareLinkLookup"><code class="xref py py-data docutils literal notranslate"><span class="pre">ShareLinkLookup</span></code></a> that turns a link the resolvers
+could not (<code class="docutils literal notranslate"><span class="pre">direct_url</span> <span class="pre">is</span> <span class="pre">None</span></code>) into one that can be fetched, through the
+same guard as the file itself. Folder links never reach it.</p></li>
+<li><p><strong>sink</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.BinaryIO" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BinaryIO</span></code></a>]</span>) – A binary file-like (a <code class="docutils literal notranslate"><span class="pre">SpooledTemporaryFile</span></code>, an open file): the body is
+written to it in chunks, after the first bytes have passed the content checks, so
+a large file never sits in memory. <code class="docutils literal notranslate"><span class="pre">FetchedMedia.data</span></code> is then <code class="docutils literal notranslate"><span class="pre">b''</span></code> (test
+<code class="docutils literal notranslate"><span class="pre">streamed_size</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">None</span></code>, not <code class="docutils literal notranslate"><span class="pre">data</span></code>) and <code class="docutils literal notranslate"><span class="pre">size</span></code> counts the bytes written.
+A failure part-way (a budget, the network, the sink’s own <code class="docutils literal notranslate"><span class="pre">OSError</span></code>) leaves the
+partial write in the sink: it is the caller’s to discard.</p></li>
 <li><p><strong>**guarded_open_options</strong> – Passed to <a class="reference internal" href="graze.guarded.html#graze.guarded.guarded_open" title="graze.guarded.guarded_open"><code class="xref py py-func docutils literal notranslate"><span class="pre">graze.guarded.guarded_open()</span></code></a>.</p></li>
 </ul>
 </dd>
@@ -498,11 +542,14 @@ in any case.</p>
 <li><a class="reference internal" href="#graze.media.FETCH_MEDIA_ERRORS"><code class="docutils literal notranslate"><span class="pre">FETCH_MEDIA_ERRORS</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.FetchedMedia"><code class="docutils literal notranslate"><span class="pre">FetchedMedia</span></code></a><ul>
 <li><a class="reference internal" href="#graze.media.FetchedMedia.content_type"><code class="docutils literal notranslate"><span class="pre">FetchedMedia.content_type</span></code></a></li>
+<li><a class="reference internal" href="#graze.media.FetchedMedia.data"><code class="docutils literal notranslate"><span class="pre">FetchedMedia.data</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.FetchedMedia.filename"><code class="docutils literal notranslate"><span class="pre">FetchedMedia.filename</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.FetchedMedia.provider"><code class="docutils literal notranslate"><span class="pre">FetchedMedia.provider</span></code></a></li>
+<li><a class="reference internal" href="#graze.media.FetchedMedia.streamed_size"><code class="docutils literal notranslate"><span class="pre">FetchedMedia.streamed_size</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.FetchedMedia.url"><code class="docutils literal notranslate"><span class="pre">FetchedMedia.url</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#graze.media.ShareLinkLookup"><code class="docutils literal notranslate"><span class="pre">ShareLinkLookup</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.clean_filename"><code class="docutils literal notranslate"><span class="pre">clean_filename()</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.fetch_media"><code class="docutils literal notranslate"><span class="pre">fetch_media()</span></code></a></li>
 <li><a class="reference internal" href="#graze.media.redact_url"><code class="docutils literal notranslate"><span class="pre">redact_url()</span></code></a></li>
@@ -517,7 +564,7 @@ in any case.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=e6adf981"></script>
+</div><script src="../_static/documentation_options.js?v=0e8eb831"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

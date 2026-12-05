@@ -138,7 +138,7 @@ describes *fetchable web resources*, and unknown schemes are not that.
 * **Type:**
   Schemes a plain URL may pass through with. Anything else is refused
 
-### *class* graze.share_links.ResolvedShareLink(url, provider, kind, direct_url=None, reason=None, download_endpoint=False)
+### *class* graze.share_links.ResolvedShareLink(url, provider, kind, direct_url=None, reason=None, download_endpoint=False, filename=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -161,6 +161,9 @@ What a share URL denotes, and how (or whether) to fetch it.
     sign-in, preview or virus-scan page (the exception is a shared file
     that is itself `.html`). Set by the adapter, which knows
     the forms; `False` means “not known to be one”, not “is a page”.
+  * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The file’s name when the link carries it outside the download’s
+    own headers (iCloud keeps it in the `#fragment`); `fetch_media` uses it
+    when the response names none.
 
 `direct_url` and `kind` are independent: a Google Workspace document is a
 `FILE` that still has no resolvable download URL.

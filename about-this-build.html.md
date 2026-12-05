@@ -2,18 +2,18 @@
 
 # About this build
 
-This documentation was built on **2026-11-27 17:22 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/7cff21795bbef47b08212afe361153ad9dd95e7c"><code>7cff217</code></a> on branch <code>master</code>, for **graze 0.1.53** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 00:06 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/ef6c84c6196377f1bce5af7baf11e464353c7e0d"><code>ef6c84c</code></a> on branch <code>master</code>, for **graze 0.1.54** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.53) is behind the latest release on PyPI (0.1.54): `pip install graze` gives newer code than these docs describe.
+- The documented version (0.1.54) is behind the latest release on PyPI (0.1.55): `pip install graze` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/graze/commit/7cff21795bbef47b08212afe361153ad9dd95e7c"><code>7cff21795bbef47b08212afe361153ad9dd95e7c</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/graze/commit/ef6c84c6196377f1bce5af7baf11e464353c7e0d"><code>ef6c84c6196377f1bce5af7baf11e464353c7e0d</code></a> |
 | Branch              | <code>master</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -24,15 +24,15 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/graze</code>                                                              |
-| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/46041083356">46041083356</a>     |
+| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/47451740265">47451740265</a>     |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>7cff21795bbef47b08212afe361153ad9dd95e7c</code> (in the history of the built commit) |
+| Event commit | <code>ef6c84c6196377f1bce5af7baf11e464353c7e0d</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -51,14 +51,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/graze/0.1.54/">0.1.54</a>, newer than the documented version (0.1.53).
+Latest release: <a href="https://pypi.org/project/graze/0.1.55/">0.1.55</a>, newer than the documented version (0.1.54).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 7cff21795bbef47b08212afe361153ad9dd95e7c
-pip install "epythet==0.2.25"
+git checkout ef6c84c6196377f1bce5af7baf11e464353c7e0d
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

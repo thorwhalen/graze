@@ -8,6 +8,7 @@ graze.media
 
    .. autosummary::
    
+      ShareLinkLookup
       FETCH_MEDIA_ERRORS
       DFLT_REFUSE
    

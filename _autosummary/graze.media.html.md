@@ -38,15 +38,22 @@ segment): share links carry bearer secrets in their path and query, and these me
 meant to be shown. Errors raised by [`graze.guarded`](graze.guarded.html.md#module-graze.guarded) itself still carry the full URL and
 the resolved address, so a web surface should word those itself rather than echo them.
 
+A provider whose download URL cannot be computed from the link, only asked for (iCloud’s
+CloudKit `records/resolve`), plugs in as a *lookup* (`lookups={'icloud': fn}`). The lookup
+gets the unresolved link and an `opener` that is `guarded_open()` with this call’s options,
+so its request has the same address policy, byte and time budgets and test connector as the file’s
+own fetch; it returns a resolved `ResolvedShareLink`. Without a lookup nothing changes.
+
 Every keyword argument of [`graze.guarded.guarded_open()`](graze.guarded.html.md#graze.guarded.guarded_open) passes through (`max_bytes`,
 `timeout`, `is_allowed_address`, `connector`…), so tests and self-hosted setups
 use the same seams.
 
 ### Module Attributes
 
-| [`FETCH_MEDIA_ERRORS`](#graze.media.FETCH_MEDIA_ERRORS)   | What [`fetch_media()`](#graze.media.fetch_media) raises on purpose; catch this tuple at a surface.   |
-|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`DFLT_REFUSE`](#graze.media.DFLT_REFUSE)          | a web page is the share host's sign-in or preview page, an archive is a folder link's ZIP.                              |
+| [`ShareLinkLookup`](#graze.media.ShareLinkLookup)    | the unresolved link and an opener in, the resolved link out.                                                          |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`FETCH_MEDIA_ERRORS`](#graze.media.FETCH_MEDIA_ERRORS) | What [`fetch_media()`](#graze.media.fetch_media) raises on purpose; catch this tuple at a surface. |
+| [`DFLT_REFUSE`](#graze.media.DFLT_REFUSE)        | a web page is the share host's sign-in or preview page, an archive is a folder link's ZIP.                            |
 
 ### Functions
 
@@ -72,7 +79,7 @@ sign-in or preview page, an archive is a folder link’s ZIP.
 
 What [`fetch_media()`](#graze.media.fetch_media) raises on purpose; catch this tuple at a surface.
 
-### *class* graze.media.FetchedMedia(data, filename, content_type, url, provider)
+### *class* graze.media.FetchedMedia(data, filename, content_type, url, provider, streamed_size=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -82,6 +89,10 @@ The bytes of one fetched file, and what is known about them.
 
 as the server declared it (’’ if it did not)
 
+#### data *: [bytes](https://docs.python.org/3/builtins/stdtypes.html#bytes)*
+
+the body; empty when it was streamed to a `sink`
+
 #### filename *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 from Content-Disposition, else the URL’s last path segment (’’ if none)
@@ -90,9 +101,25 @@ from Content-Disposition, else the URL’s last path segment (’’ if none)
 
 the share-link provider (‘dropbox’, ‘google_drive’…) or ‘http’
 
+#### streamed_size *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[int](https://docs.python.org/3/builtins/functions.html#int)]* *= None*
+
+bytes written to the `sink`, when given
+
 #### url *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 the final URL, after redirects
+
+### graze.media.ShareLinkLookup
+
+the unresolved link and an opener in, the resolved link out. The opener is
+`guarded_open` fixed to this call’s policy and budgets (it takes only `method`,
+`headers`, `body`, `raise_for_status`) and closes what it opened when the lookup ends.
+The lookup raises, or returns a link still unresolved, to refuse.
+
+* **Type:**
+  A lookup
+
+alias of `Callable`[[[`ResolvedShareLink`](graze.share_links.html.md#graze.share_links.ResolvedShareLink), `Callable`[[…], [`GuardedResponse`](graze.guarded.html.md#graze.guarded.GuardedResponse)]], [`ResolvedShareLink`](graze.share_links.html.md#graze.share_links.ResolvedShareLink)]
 
 ### graze.media.clean_filename(name)
 
@@ -106,7 +133,7 @@ A file name safe to keep and show: no path, no control or format characters, bou
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### graze.media.fetch_media(url, , expect_kind=None, refuse=('html', 'archive'), resolvers=None, \*\*guarded_open_options)
+### graze.media.fetch_media(url, , expect_kind=None, refuse=('html', 'archive'), resolvers=None, lookups=None, sink=None, \*\*guarded_open_options)
 
 Fetch the one file `url` points at (a share link or a plain URL).
 
@@ -117,6 +144,15 @@ Fetch the one file `url` points at (a share link or a plain URL).
     see [`graze.content_kind`](graze.content_kind.html.md#module-graze.content_kind)); unrecognised bytes pass.
   * **refuse** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Content families refused in any case (default [`DFLT_REFUSE`](#graze.media.DFLT_REFUSE)).
   * **resolvers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`ResolvedShareLink`](graze.share_links.html.md#graze.share_links.ResolvedShareLink)]]]]) – Share-link adapters (default: [`graze.share_links.share_link_resolvers`](graze.share_links.html.md#graze.share_links.share_link_resolvers)).
+  * **lookups** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`ResolvedShareLink`](graze.share_links.html.md#graze.share_links.ResolvedShareLink), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`GuardedResponse`](graze.guarded.html.md#graze.guarded.GuardedResponse)]], [`ResolvedShareLink`](graze.share_links.html.md#graze.share_links.ResolvedShareLink)]]]) – Per provider, a [`ShareLinkLookup`](#graze.media.ShareLinkLookup) that turns a link the resolvers
+    could not (`direct_url is None`) into one that can be fetched, through the
+    same guard as the file itself. Folder links never reach it.
+  * **sink** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`BinaryIO`](https://docs.python.org/3/library/typing.html#typing.BinaryIO)]) – A binary file-like (a `SpooledTemporaryFile`, an open file): the body is
+    written to it in chunks, after the first bytes have passed the content checks, so
+    a large file never sits in memory. `FetchedMedia.data` is then `b''` (test
+    `streamed_size is not None`, not `data`) and `size` counts the bytes written.
+    A failure part-way (a budget, the network, the sink’s own `OSError`) leaves the
+    partial write in the sink: it is the caller’s to discard.
   * **\*\*guarded_open_options** – Passed to [`graze.guarded.guarded_open()`](graze.guarded.html.md#graze.guarded.guarded_open).
 * **Return type:**
   [`FetchedMedia`](#graze.media.FetchedMedia)

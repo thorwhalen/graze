@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-27T17:22:10Z",
+  "built_at": "2026-12-05T00:06:31Z",
   "package": {
     "name": "graze",
-    "version": "0.1.53",
+    "version": "0.1.54",
     "display_name": "graze",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "7cff21795bbef47b08212afe361153ad9dd95e7c",
-    "short_commit": "7cff217",
+    "commit": "ef6c84c6196377f1bce5af7baf11e464353c7e0d",
+    "short_commit": "ef6c84c",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/graze",
-    "commit_url": "https://github.com/thorwhalen/graze/commit/7cff21795bbef47b08212afe361153ad9dd95e7c",
+    "commit_url": "https://github.com/thorwhalen/graze/commit/ef6c84c6196377f1bce5af7baf11e464353c7e0d",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/graze",
-    "sha": "7cff21795bbef47b08212afe361153ad9dd95e7c",
+    "sha": "ef6c84c6196377f1bce5af7baf11e464353c7e0d",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "46041083356",
-    "run_url": "https://github.com/thorwhalen/graze/actions/runs/46041083356",
+    "run_id": "47451740265",
+    "run_url": "https://github.com/thorwhalen/graze/actions/runs/47451740265",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.25",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -56,20 +56,20 @@
   },
   "site": {
     "modules_documented": 8,
-    "objects_documented": 110
+    "objects_documented": 113
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.54",
+    "latest": "0.1.55",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout 7cff21795bbef47b08212afe361153ad9dd95e7c\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout ef6c84c6196377f1bce5af7baf11e464353c7e0d\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.53) is behind the latest release on PyPI (0.1.54): `pip install graze` gives newer code than these docs describe."
+      "The documented version (0.1.54) is behind the latest release on PyPI (0.1.55): `pip install graze` gives newer code than these docs describe."
     ]
   }
 }
