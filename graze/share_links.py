@@ -76,7 +76,6 @@ from enum import Enum
 from typing import Callable, Mapping, Optional
 from urllib.parse import urlsplit, urlunsplit, unquote
 
-
 # --------------------------------------------------------------------------------------
 # The vocabulary
 
@@ -133,6 +132,9 @@ class ResolvedShareLink:
             sign-in, preview or virus-scan page (the exception is a shared file
             that is itself ``.html``). Set by the adapter, which knows
             the forms; ``False`` means "not known to be one", not "is a page".
+        filename: The file's name when the link carries it outside the download's
+            own headers (iCloud keeps it in the ``#fragment``); ``fetch_media`` uses it
+            when the response names none.
 
     ``direct_url`` and ``kind`` are independent: a Google Workspace document is a
     ``FILE`` that still has no resolvable download URL.
@@ -155,6 +157,7 @@ class ResolvedShareLink:
     direct_url: Optional[str] = None
     reason: Optional[str] = None
     download_endpoint: bool = False
+    filename: Optional[str] = None
 
     def __post_init__(self):
         if self.direct_url is None and not self.reason:
