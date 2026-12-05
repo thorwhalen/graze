@@ -518,10 +518,14 @@ def test_an_unresolved_link_cannot_claim_a_download_endpoint():
 def test_is_host_page_judges_a_download_endpoint_by_content_disposition():
     from graze import is_host_page, resolve_share_url
 
-    dropbox = resolve_share_url("https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=zz&dl=0")
+    dropbox = resolve_share_url(
+        "https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=zz&dl=0"
+    )
     assert dropbox.download_endpoint
     assert is_host_page(dropbox, {"Content-Type": "text/html; charset=utf-8"})
-    assert not is_host_page(dropbox, {"content-disposition": 'attachment; filename="notes.md"'})
+    assert not is_host_page(
+        dropbox, {"content-disposition": 'attachment; filename="notes.md"'}
+    )
     plain = resolve_share_url("https://example.com/notes.html")
     assert not plain.download_endpoint and not is_host_page(plain, {})
 
@@ -542,3 +546,15 @@ def test_a_dropbox_get_url_not_served_as_attachment_is_still_a_host_page():
 
     resolved = resolve_share_url("https://uc4a.dl.dropboxusercontent.com/cd/0/get/Ab/f")
     assert is_host_page(resolved, {"Content-Type": "text/html"}) is True
+
+
+def test_a_resolution_error_redacts_the_link_and_keeps_it_on_attributes():
+    import pytest
+
+    from graze.share_links import ShareLinkResolutionError, direct_download_url
+
+    url = "https://1drv.ms/u/s!SECRETTOKEN"
+    with pytest.raises(ShareLinkResolutionError) as info:
+        direct_download_url(url)
+    assert "SECRETTOKEN" not in str(info.value)
+    assert info.value.url == url and info.value.provider == "onedrive"
