@@ -21,11 +21,11 @@ same check.
 >>> guarded_fetch('http://169.254.169.254/latest/meta-data/')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing http://169.254.169.254/latest/meta-data/: address 169.254.169.254 is not allowed
+graze.guarded.UnsafeTarget: refusing http://169.254.169.254/latest/…: its address is not allowed
 >>> guarded_fetch('file:///etc/passwd')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing file:///etc/passwd: scheme 'file' is not allowed (allowed: https, http)
+graze.guarded.UnsafeTarget: refusing (a link): scheme 'file' is not allowed (allowed: https, http)
 
 :func:`guarded_fetch` returns the body as bytes. :func:`guarded_open` returns a
 :class:`GuardedResponse` to stream from (``iter_chunks``) when the body is large, and
@@ -142,8 +142,40 @@ _DENIED_NETWORKS = (
 )
 
 
+def redact_url(url: str) -> str:
+    """The URL with what can carry a secret removed: scheme, host and first path segment.
+
+    >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
+    'https://www.dropbox.com/scl/…'
+    >>> redact_url('not a url')
+    '(a link)'
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "(a link)"
+    if not parts.scheme or not parts.hostname:
+        return "(a link)"
+    first = parts.path.lstrip("/").split("/", 1)[0]
+    return f"{parts.scheme}://{parts.hostname}/{first + '/' if first else ''}…"
+
+
 class GuardedFetchError(Exception):
-    """Base class of everything :func:`guarded_fetch` raises on purpose."""
+    """Base class of everything :func:`guarded_fetch` raises on purpose.
+
+    Messages name a link by :func:`redact_url` only and never carry a resolved address:
+    share links carry bearer secrets, and an address in a message lets a web surface that
+    echoes it be used to probe the server's network. The detail is on the attributes
+    ``url`` (the full URL the failure concerns) and ``address`` (the refused address, as
+    a string), either of which is ``None`` when it does not apply.
+    """
+
+    def __init__(
+        self, message: str = "", *, url: Optional[str] = None, address=None
+    ) -> None:
+        super().__init__(message)
+        self.url = url
+        self.address = None if address is None else str(address)
 
 
 class UnsafeTarget(GuardedFetchError, ValueError):
@@ -162,9 +194,8 @@ class HTTPStatusError(GuardedFetchError):
     """The server answered with an error status (4xx or 5xx)."""
 
     def __init__(self, message: str, *, status: int, url: str) -> None:
-        super().__init__(message)
+        super().__init__(message, url=url)
         self.status = status
-        self.url = url
 
 
 # --------------------------------------------------------------------------------------
@@ -260,20 +291,32 @@ def _resolve_and_check(
             raw_addresses = _resolve_within(resolver, host, port, deadline=deadline)
         except TimeoutError as e:
             raise FetchLimitExceeded(
-                f"resolving {host!r} of {url} ran over the time budget"
+                f"resolving {host!r} of {redact_url(url)} ran over the time budget",
+                url=url,
             ) from e
         except (OSError, UnicodeError) as e:
-            raise FetchFailed(f"cannot resolve host {host!r} of {url}: {e}") from e
+            raise FetchFailed(
+                f"cannot resolve host {host!r} of {redact_url(url)}", url=url
+            ) from e
         if not raw_addresses:
-            raise FetchFailed(f"host {host!r} of {url} resolved to no address")
+            raise FetchFailed(
+                f"host {host!r} of {redact_url(url)} resolved to no address", url=url
+            )
         try:
             # A scoped IPv6 address ('fe80::1%eth0') keeps its zone; ipaddress takes it.
             addresses = [ipaddress.ip_address(str(a)) for a in raw_addresses]
         except ValueError as e:
-            raise UnsafeTarget(f"refusing {url}: resolver returned {e}") from e
+            raise UnsafeTarget(
+                f"refusing {redact_url(url)}: the resolver returned an invalid address",
+                url=url,
+            ) from e
     for address in addresses:
         if not is_allowed_address(address):
-            raise UnsafeTarget(f"refusing {url}: address {address} is not allowed")
+            raise UnsafeTarget(
+                f"refusing {redact_url(url)}: its address is not allowed",
+                url=url,
+                address=address,
+            )
     return addresses
 
 
@@ -376,7 +419,7 @@ def _pinned_connection(
             raise FetchLimitExceeded(
                 f"connecting to {host}:{port} ran over the time budget"
             )
-        raise FetchFailed(f"cannot connect to {host}:{port}: {last_error}")
+        raise FetchFailed(f"cannot connect to {host}:{port}") from last_error
 
     if scheme == "https":
         context = ssl_context or ssl.create_default_context()
@@ -438,7 +481,9 @@ class GuardedResponse:
         return is_attachment(self.headers)
 
     def _out_of_time(self) -> FetchLimitExceeded:
-        return FetchLimitExceeded(f"fetching {self.url} ran over its time budget")
+        return FetchLimitExceeded(
+            f"fetching {redact_url(self.url)} ran over its time budget", url=self.url
+        )
 
     def iter_chunks(self, chunk_size: int = DFLT_CHUNK_SIZE) -> Iterator[bytes]:
         """Yield the body in chunks of at most ``chunk_size`` bytes, within budget."""
@@ -450,20 +495,24 @@ class GuardedResponse:
             except (OSError, http.client.HTTPException, ValueError) as e:
                 if self._watchdog.fired or isinstance(e, TimeoutError):
                     raise self._out_of_time() from e
-                raise FetchFailed(f"reading {self.url} failed: {e}") from e
+                raise FetchFailed(
+                    f"reading {redact_url(self.url)} failed", url=self.url
+                ) from e
             if not chunk:
                 if self._watchdog.fired:  # an empty read, but only because we cut it
                     raise self._out_of_time()
                 if self._response.length:  # http.client's count of declared bytes left
                     raise FetchFailed(
-                        f"{self.url} ended {self._response.length} bytes short of its "
-                        "declared Content-Length"
+                        f"{redact_url(self.url)} ended {self._response.length} bytes short "
+                        "of its declared Content-Length",
+                        url=self.url,
                     )
                 return
             self._bytes_read += len(chunk)
             if self._bytes_read > self.max_bytes:
                 raise FetchLimitExceeded(
-                    f"{self.url} is larger than the {self.max_bytes}-byte limit"
+                    f"{redact_url(self.url)} is larger than the {self.max_bytes}-byte limit",
+                    url=self.url,
                 )
             yield chunk
 
@@ -506,20 +555,25 @@ def _check_url(url: str, *, allow_schemes, allow_ports) -> _Target:
         parts = urlsplit(url)
         port = parts.port
     except ValueError as e:
-        raise UnsafeTarget(f"refusing {url}: {e}") from e
+        raise UnsafeTarget(
+            f"refusing {redact_url(url)}: it is not a valid URL", url=url
+        ) from e
     scheme = parts.scheme.lower()
     if scheme not in allow_schemes or scheme not in _DEFAULT_PORTS:
         raise UnsafeTarget(
-            f"refusing {url}: scheme {scheme!r} is not allowed "
-            f"(allowed: {', '.join(allow_schemes)})"
+            f"refusing {redact_url(url)}: scheme {scheme!r} is not allowed "
+            f"(allowed: {', '.join(allow_schemes)})",
+            url=url,
         )
     host = parts.hostname
     if not host:
-        raise UnsafeTarget(f"refusing {url}: no host")
+        raise UnsafeTarget(f"refusing {redact_url(url)}: no host", url=url)
     if port is None:
         port = _DEFAULT_PORTS[scheme]
     if allow_ports is not None and port not in allow_ports:
-        raise UnsafeTarget(f"refusing {url}: port {port} is not allowed")
+        raise UnsafeTarget(
+            f"refusing {redact_url(url)}: port {port} is not allowed", url=url
+        )
     path = parts.path or "/"
     if parts.query:
         path = f"{path}?{parts.query}"
@@ -530,7 +584,10 @@ def _redirect_target(current: str, location: str) -> str:
     try:
         return urljoin(current, location).split("#", 1)[0]
     except ValueError as e:
-        raise UnsafeTarget(f"refusing redirect from {current} to {location!r}: {e}")
+        raise UnsafeTarget(
+            f"refusing redirect from {redact_url(current)}: the Location is not a valid URL",
+            url=current,
+        ) from e
 
 
 def _check_hop(
@@ -595,7 +652,7 @@ def check_target(
     >>> check_target('http://169.254.169.254/')
     Traceback (most recent call last):
         ...
-    graze.guarded.UnsafeTarget: refusing http://169.254.169.254/: address 169.254.169.254 is not allowed
+    graze.guarded.UnsafeTarget: refusing http://169.254.169.254/…: its address is not allowed
     >>> check_target('https://example.com/', resolver=lambda host, port: ['93.184.216.34'])
     [IPv4Address('93.184.216.34')]
     """
@@ -610,8 +667,9 @@ def check_target(
     authority_span = url.partition("//")[2].partition("/")[0]
     if _AMBIGUOUS_URL.search(url) or "@" in authority_span:
         raise UnsafeTarget(
-            f"refusing {url!r}: userinfo, backslash, whitespace or control characters "
-            "are parsed differently by different fetchers"
+            f"refusing {redact_url(url)}: userinfo, backslash, whitespace or control "
+            "characters are parsed differently by different fetchers",
+            url=url,
         )
     _, addresses = _check_hop(
         url,
@@ -736,7 +794,9 @@ def _open_following_redirects(
             connection.close()
             if watchdog.fired or isinstance(e, TimeoutError):
                 raise out_of_time() from e
-            raise FetchFailed(f"fetching {current} failed: {e}") from e
+            raise FetchFailed(
+                f"fetching {redact_url(current)} failed", url=current
+            ) from e
 
         if response.status in _REDIRECT_STATUSES:
             location = response.getheader("Location")
@@ -744,7 +804,9 @@ def _open_following_redirects(
             watchdog.release()
             connection.close()
             if not location:
-                raise FetchFailed(f"{current} redirected without a Location")
+                raise FetchFailed(
+                    f"{redact_url(current)} redirected without a Location", url=current
+                )
             current = _redirect_target(current, location)
             if response.status == 303 or (
                 response.status in (301, 302) and method.upper() == "POST"
@@ -775,7 +837,7 @@ def _open_following_redirects(
         try:
             if raise_for_status and response.status >= 400:
                 raise HTTPStatusError(
-                    f"{current} answered HTTP {response.status} {response.reason}",
+                    f"{redact_url(current)} answered HTTP {response.status} {response.reason}",
                     status=response.status,
                     url=current,
                 )
@@ -783,15 +845,18 @@ def _open_following_redirects(
             if declared_length and declared_length.isdigit():
                 if int(declared_length) > max_bytes:
                     raise FetchLimitExceeded(
-                        f"{current} declares {declared_length} bytes, over the "
-                        f"{max_bytes}-byte limit"
+                        f"{redact_url(current)} declares {declared_length} bytes, over the "
+                        f"{max_bytes}-byte limit",
+                        url=current,
                     )
         except GuardedFetchError:
             guarded.close()
             raise
         return guarded
 
-    raise FetchLimitExceeded(f"{url} redirected more than {max_redirects} times")
+    raise FetchLimitExceeded(
+        f"{redact_url(url)} redirected more than {max_redirects} times", url=url
+    )
 
 
 def guarded_fetch(url: str, **kwargs) -> bytes:

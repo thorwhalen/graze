@@ -27,10 +27,10 @@ Traceback (most recent call last):
     ...
 graze.share_links.ShareLinkResolutionError: That google_drive link is a folder; share the single file instead...
 
-Messages from this module name a link by :func:`redact_url` only (scheme, host, first path
-segment): share links carry bearer secrets in their path and query, and these messages are
-meant to be shown. Errors raised by :mod:`graze.guarded` itself still carry the full URL and
-the resolved address, so a web surface should word those itself rather than echo them.
+Messages from this module, and from :mod:`graze.guarded`, name a link by :func:`redact_url`
+only (scheme, host, first path segment): share links carry bearer secrets in their path and
+query, and these messages are meant to be shown. The full URL and any refused address are on
+the exceptions' ``url`` and ``address`` attributes.
 
 A provider whose download URL cannot be computed from the link, only asked for (iCloud's
 CloudKit ``records/resolve``), plugs in as a *lookup* (``lookups={'icloud': fn}``). The lookup
@@ -62,6 +62,7 @@ from graze.guarded import (
     GuardedResponse,
     HTTPStatusError,
     guarded_open,
+    redact_url,
 )
 from graze.share_links import (
     ResolvedShareLink,
@@ -100,24 +101,6 @@ _NOT_PUBLIC_STATUSES = frozenset({401, 403})
 #: Declared types that mean "a page or a message", not media, when the bytes say nothing.
 _TEXT_TYPES = frozenset({"text/html", "application/xhtml+xml", "text/plain"})
 MAX_FILENAME_CHARS = 255
-
-
-def redact_url(url: str) -> str:
-    """The URL with what can carry a secret removed: scheme, host and first path segment.
-
-    >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
-    'https://www.dropbox.com/scl/…'
-    >>> redact_url('not a url')
-    '(a link)'
-    """
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return "(a link)"
-    if not parts.scheme or not parts.hostname:
-        return "(a link)"
-    first = parts.path.lstrip("/").split("/", 1)[0]
-    return f"{parts.scheme}://{parts.hostname}/{first + '/' if first else ''}…"
 
 
 def clean_filename(name: str) -> str:
