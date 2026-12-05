@@ -6,6 +6,7 @@ which address the guard *asked* to connect to. That address is the thing under t
 guard must only ever dial an address it has checked.
 """
 
+import contextlib
 import doctest
 import http.server
 import ipaddress
@@ -145,6 +146,14 @@ def to_port(port):
     )
 
 
+@contextlib.contextmanager
+def refuses_address(address):
+    """Expect an UnsafeTarget that names the address on ``.address``, never in its text."""
+    with pytest.raises(UnsafeTarget, match="address is not allowed") as info:
+        yield
+    assert info.value.address == address
+
+
 def fixed_resolver(table):
     """A resolver answering from ``table`` (host -> list of addresses), counting calls."""
 
@@ -192,7 +201,7 @@ class TestRebinding:
     def test_rebinding_on_a_redirect_hop_is_refused(self, recorder):
         # The second resolution of the same name (for the redirect hop) answers loopback.
         resolver = rebinding_resolver([PUBLIC_IP], ["127.0.0.1"])
-        with pytest.raises(UnsafeTarget, match="127.0.0.1 is not allowed"):
+        with refuses_address("127.0.0.1"):
             guarded_fetch(
                 "http://rebind.example/redirect?to=http://rebind.example/ok",
                 resolver=resolver,
@@ -202,7 +211,7 @@ class TestRebinding:
 
     def test_a_name_answering_public_and_loopback_is_refused(self, recorder):
         resolver = fixed_resolver({"mixed.example": [PUBLIC_IP, "127.0.0.1"]})
-        with pytest.raises(UnsafeTarget, match="127.0.0.1 is not allowed"):
+        with refuses_address("127.0.0.1"):
             guarded_fetch(
                 "http://mixed.example/ok", resolver=resolver, connector=recorder
             )
@@ -212,7 +221,7 @@ class TestRebinding:
 class TestRedirects:
     def test_redirect_to_cloud_metadata_is_refused(self, recorder):
         resolver = fixed_resolver({"public.example": [PUBLIC_IP]})
-        with pytest.raises(UnsafeTarget, match="169.254.169.254 is not allowed"):
+        with refuses_address("169.254.169.254"):
             guarded_fetch(
                 "http://public.example/redirect?to=http://169.254.169.254/latest/",
                 resolver=resolver,
@@ -224,7 +233,7 @@ class TestRedirects:
         resolver = fixed_resolver(
             {"public.example": [PUBLIC_IP], "meta.example": ["169.254.169.254"]}
         )
-        with pytest.raises(UnsafeTarget, match="169.254.169.254"):
+        with refuses_address("169.254.169.254"):
             guarded_fetch(
                 "http://public.example/redirect?to=http://meta.example/",
                 resolver=resolver,
@@ -638,7 +647,7 @@ class TestCheckTarget:
 
     def test_one_private_address_refuses_the_host(self):
         resolver = fixed_resolver({"m.example": [PUBLIC_IP, "10.0.0.1"]})
-        with pytest.raises(UnsafeTarget, match="10.0.0.1"):
+        with refuses_address("10.0.0.1"):
             check_target("http://m.example/", resolver=resolver)
 
     def test_an_at_sign_in_the_path_is_fine(self):
@@ -706,3 +715,83 @@ class TestCheckTarget:
 def test_module_doctests():
     failures, _ = doctest.testmod(guarded, optionflags=doctest.ELLIPSIS)
     assert failures == 0
+
+
+class TestRedactedMessages:
+    """Messages never carry the URL's path tail or query, nor a resolved address."""
+
+    def test_unsafe_target_keeps_the_full_url_on_the_attribute_only(self):
+        url = "http://127.0.0.1/s/SECRETPATH?token=SECRETQUERY"
+        with pytest.raises(UnsafeTarget) as info:
+            guarded.guarded_fetch(url)
+        assert info.value.url == url
+        assert info.value.address == "127.0.0.1"
+        text = str(info.value)
+        assert "SECRET" not in text and "SECRETPATH" not in text
+        assert text.startswith("refusing http://127.0.0.1/s/…")
+
+    def test_a_resolved_address_is_not_in_the_message(self):
+        resolver = fixed_resolver({"m.example": [PUBLIC_IP, "10.0.0.5"]})
+        with pytest.raises(UnsafeTarget) as info:
+            guarded.guarded_fetch("http://m.example/x", resolver=resolver)
+        assert info.value.address == "10.0.0.5"
+        assert "10.0.0.5" not in str(info.value)
+
+    def test_a_bad_scheme_names_neither_path_nor_query(self):
+        with pytest.raises(UnsafeTarget) as info:
+            guarded.guarded_fetch("ftp://h.example/p/SECRET?k=SECRET")
+        assert "SECRET" not in str(info.value)
+        assert info.value.url == "ftp://h.example/p/SECRET?k=SECRET"
+        assert info.value.address is None
+
+    def test_a_lone_path_segment_is_the_secret_and_is_dropped(self):
+        assert guarded.redact_url("https://bit.ly/SECRETTOKEN") == "https://bit.ly/…"
+        assert guarded.redact_url("http://[::1]/a/b") == "http://[::1]/a/…"
+
+    def test_a_timeout_message_redacts_and_keeps_the_url(self):
+        listener = socket.create_server(("127.0.0.1", 0))  # accepts, never answers
+        port = listener.getsockname()[1]
+        url = "http://slow.example/a/SECRETPATH?k=SECRETQUERY"
+        try:
+            with pytest.raises(FetchLimitExceeded) as info:
+                guarded_fetch(
+                    url,
+                    resolver=fixed_resolver({"slow.example": [PUBLIC_IP]}),
+                    connector=lambda address, timeout: socket.create_connection(
+                        ("127.0.0.1", port), timeout=timeout
+                    ),
+                    timeout=0.3,
+                )
+        finally:
+            listener.close()
+        assert "SECRET" not in str(info.value)
+        assert info.value.url == url
+
+    def test_a_connect_failure_carries_the_url(self):
+        def refuse(address, timeout):
+            raise ConnectionRefusedError("nope")
+
+        url = "http://m.example/a/b?k=SECRET"
+        with pytest.raises(guarded.FetchFailed) as info:
+            guarded_fetch(
+                url,
+                resolver=fixed_resolver({"m.example": [PUBLIC_IP]}),
+                connector=refuse,
+            )
+        assert info.value.url == url and "SECRET" not in str(info.value)
+
+    def test_a_pasted_credential_is_not_echoed_as_a_scheme(self):
+        with pytest.raises(UnsafeTarget) as info:
+            guarded.check_target("alice:hunter2@host.example/x")
+        assert "alice" not in str(info.value) and "hunter2" not in str(info.value)
+
+    def test_errors_survive_pickling_with_their_attributes(self):
+        import pickle
+
+        err = guarded.UnsafeTarget("m", url="http://h/a/b", address="10.0.0.5")
+        back = pickle.loads(pickle.dumps(err))
+        assert (back.url, back.address, str(back)) == ("http://h/a/b", "10.0.0.5", "m")
+        status = pickle.loads(
+            pickle.dumps(guarded.HTTPStatusError("m", status=404, url="http://h/x"))
+        )
+        assert (status.status, status.url) == (404, "http://h/x")
