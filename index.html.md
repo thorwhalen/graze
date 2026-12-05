@@ -484,7 +484,7 @@ add_share_link_resolver("my_host", resolve_my_host)
 
 ## Can I safely fetch a URL that someone else gave me?
 
-Yes, with `guarded_fetch`. A URL from a user, an LLM tool call or a webhook can point at `localhost`, a private network or cloud metadata (`169.254.169.254`): a server-side request forgery. `guarded_fetch` allows only `http`/`https` on ports 80/443, resolves the host **once**, refuses it unless **every** address is public, and then connects to exactly the address it checked (the `Host` header and TLS name stay the original). A DNS answer that changes between the check and the connect (DNS rebinding) therefore changes nothing. Every redirect hop goes through the same check, and the fetch has a wall-clock budget and a byte cap.
+Yes, with `guarded_fetch`. A URL from a user, an LLM tool call or a webhook can point at `localhost`, a private network or cloud metadata (`169.254.169.254`): a server-side request forgery. `guarded_fetch` allows only `http`/`https` on ports 80/443, resolves the host **once**, refuses it unless **every** address is public, and then connects to exactly the address it checked (the `Host` header and TLS name stay the original). A DNS answer that changes between the check and the connect (DNS rebinding) therefore changes nothing. Every redirect hop goes through the same check, and the fetch has a wall-clock budget and a byte cap. Error messages name a link by scheme, host and first path segment only (`redact_url`) and never carry a resolved address, so they are safe to show; the full `url` and the refused `address` are attributes of the exception.
 
 ```python
 from graze import guarded_fetch, guarded_open, graze

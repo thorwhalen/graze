@@ -24,11 +24,11 @@ same check.
 >>> guarded_fetch('http://169.254.169.254/latest/meta-data/')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing http://169.254.169.254/latest/meta-data/: address 169.254.169.254 is not allowed
+graze.guarded.UnsafeTarget: refusing http://169.254.169.254/latest/…: its address is not allowed
 >>> guarded_fetch('file:///etc/passwd')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing file:///etc/passwd: scheme 'file' is not allowed (allowed: https, http)
+graze.guarded.UnsafeTarget: refusing (a link): scheme 'file' is not allowed (allowed: https, http)
 ```
 
 [`guarded_fetch()`](#graze.guarded.guarded_fetch) returns the body as bytes. [`guarded_open()`](#graze.guarded.guarded_open) returns a
@@ -76,12 +76,12 @@ and the pin would be meaningless.
 
 ### Exceptions
 
-| [`GuardedFetchError`](#graze.guarded.GuardedFetchError)                         | Base class of everything [`guarded_fetch()`](#graze.guarded.guarded_fetch) raises on purpose.   |
-|--------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`UnsafeTarget`](#graze.guarded.UnsafeTarget)                              | The URL, or a redirect hop of it, points somewhere a fetch must not go.                                        |
-| [`FetchLimitExceeded`](#graze.guarded.FetchLimitExceeded)                        | The fetch ran over its byte, time, or redirect budget.                                                         |
-| [`FetchFailed`](#graze.guarded.FetchFailed)                               | The target was allowed but the network part failed (refused, reset, TLS...).                                   |
-| [`HTTPStatusError`](#graze.guarded.HTTPStatusError)(message, \*, status, url) | The server answered with an error status (4xx or 5xx).                                                         |
+| [`GuardedFetchError`](#graze.guarded.GuardedFetchError)([message, url, address])   | Base class of everything [`guarded_fetch()`](#graze.guarded.guarded_fetch) raises on purpose.   |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [`UnsafeTarget`](#graze.guarded.UnsafeTarget)([message, url, address])        | The URL, or a redirect hop of it, points somewhere a fetch must not go.                                        |
+| [`FetchLimitExceeded`](#graze.guarded.FetchLimitExceeded)([message, url, address])  | The fetch ran over its byte, time, or redirect budget.                                                         |
+| [`FetchFailed`](#graze.guarded.FetchFailed)([message, url, address])         | The target was allowed but the network part failed (refused, reset, TLS...).                                   |
+| [`HTTPStatusError`](#graze.guarded.HTTPStatusError)(message, \*, status, url)    | The server answered with an error status (4xx or 5xx).                                                         |
 
 ### graze.guarded.CROSS_ORIGIN_SAFE_HEADERS *= frozenset({'accept', 'accept-encoding', 'accept-language', 'content-type', 'if-modified-since', 'if-none-match', 'if-range', 'range', 'user-agent'})*
 
@@ -97,23 +97,29 @@ Ports a fetch may target. `None` (passed as `allow_ports`) allows any port.
 Wall-clock budget for the whole fetch, redirects and body included, in seconds.
 Raise it with `max_bytes`: the defaults together assume about 1.7 MB/s.
 
-### *exception* graze.guarded.FetchFailed
+### *exception* graze.guarded.FetchFailed(message='', , url=None, address=None)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError), [`OSError`](https://docs.python.org/3/builtins/exceptions.html#OSError)
 
 The target was allowed but the network part failed (refused, reset, TLS…).
 
-### *exception* graze.guarded.FetchLimitExceeded
+### *exception* graze.guarded.FetchLimitExceeded(message='', , url=None, address=None)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError)
 
 The fetch ran over its byte, time, or redirect budget.
 
-### *exception* graze.guarded.GuardedFetchError
+### *exception* graze.guarded.GuardedFetchError(message='', , url=None, address=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 Base class of everything [`guarded_fetch()`](#graze.guarded.guarded_fetch) raises on purpose.
+
+Messages name a link by `redact_url()` only and never carry a resolved address:
+share links carry bearer secrets, and an address in a message lets a web surface that
+echoes it be used to probe the server’s network. The detail is on the attributes
+`url` (the full URL the failure concerns) and `address` (the refused address, as
+a string), either of which is `None` when it does not apply.
 
 ### *class* graze.guarded.GuardedResponse(url, status, reason, headers, address, max_bytes, \_response, \_connection, \_watchdog, \_bytes_read=0)
 
@@ -160,7 +166,7 @@ Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError)
 
 The server answered with an error status (4xx or 5xx).
 
-### *exception* graze.guarded.UnsafeTarget
+### *exception* graze.guarded.UnsafeTarget(message='', , url=None, address=None)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -187,7 +193,7 @@ if resolving takes longer than `timeout`.
 >>> check_target('http://169.254.169.254/')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing http://169.254.169.254/: address 169.254.169.254 is not allowed
+graze.guarded.UnsafeTarget: refusing http://169.254.169.254/…: its address is not allowed
 >>> check_target('https://example.com/', resolver=lambda host, port: ['93.184.216.34'])
 [IPv4Address('93.184.216.34')]
 ```

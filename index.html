@@ -689,7 +689,7 @@ measured yet. Those raise <code class="docutils literal notranslate"><span class
 </section>
 <section id="can-i-safely-fetch-a-url-that-someone-else-gave-me">
 <h2>Can I safely fetch a URL that someone else gave me?<a class="headerlink" href="#can-i-safely-fetch-a-url-that-someone-else-gave-me" title="Link to this heading">¶</a></h2>
-<p>Yes, with <code class="docutils literal notranslate"><span class="pre">guarded_fetch</span></code>. A URL from a user, an LLM tool call or a webhook can point at <code class="docutils literal notranslate"><span class="pre">localhost</span></code>, a private network or cloud metadata (<code class="docutils literal notranslate"><span class="pre">169.254.169.254</span></code>): a server-side request forgery. <code class="docutils literal notranslate"><span class="pre">guarded_fetch</span></code> allows only <code class="docutils literal notranslate"><span class="pre">http</span></code>/<code class="docutils literal notranslate"><span class="pre">https</span></code> on ports 80/443, resolves the host <strong>once</strong>, refuses it unless <strong>every</strong> address is public, and then connects to exactly the address it checked (the <code class="docutils literal notranslate"><span class="pre">Host</span></code> header and TLS name stay the original). A DNS answer that changes between the check and the connect (DNS rebinding) therefore changes nothing. Every redirect hop goes through the same check, and the fetch has a wall-clock budget and a byte cap.</p>
+<p>Yes, with <code class="docutils literal notranslate"><span class="pre">guarded_fetch</span></code>. A URL from a user, an LLM tool call or a webhook can point at <code class="docutils literal notranslate"><span class="pre">localhost</span></code>, a private network or cloud metadata (<code class="docutils literal notranslate"><span class="pre">169.254.169.254</span></code>): a server-side request forgery. <code class="docutils literal notranslate"><span class="pre">guarded_fetch</span></code> allows only <code class="docutils literal notranslate"><span class="pre">http</span></code>/<code class="docutils literal notranslate"><span class="pre">https</span></code> on ports 80/443, resolves the host <strong>once</strong>, refuses it unless <strong>every</strong> address is public, and then connects to exactly the address it checked (the <code class="docutils literal notranslate"><span class="pre">Host</span></code> header and TLS name stay the original). A DNS answer that changes between the check and the connect (DNS rebinding) therefore changes nothing. Every redirect hop goes through the same check, and the fetch has a wall-clock budget and a byte cap. Error messages name a link by scheme, host and first path segment only (<code class="docutils literal notranslate"><span class="pre">redact_url</span></code>) and never carry a resolved address, so they are safe to show; the full <code class="docutils literal notranslate"><span class="pre">url</span></code> and the refused <code class="docutils literal notranslate"><span class="pre">address</span></code> are attributes of the exception.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">graze</span><span class="w"> </span><span class="kn">import</span> <span class="n">guarded_fetch</span><span class="p">,</span> <span class="n">guarded_open</span><span class="p">,</span> <span class="n">graze</span>
 
 <span class="n">body</span> <span class="o">=</span> <span class="n">guarded_fetch</span><span class="p">(</span><span class="s2">"https://example.com/data.json"</span><span class="p">)</span>  <span class="c1"># bytes</span>
@@ -767,7 +767,7 @@ to the new format.</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 00:06 UTC from <a href="https://github.com/thorwhalen/graze/commit/ef6c84c6196377f1bce5af7baf11e464353c7e0d">ef6c84c</a> (master) · graze 0.1.54 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 21:04 UTC from <a href="https://github.com/thorwhalen/graze/commit/63fd112afaabee232ecd2d9309b3b222057abcfb">63fd112</a> (master) · graze 0.1.55 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -852,7 +852,7 @@ to the new format.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=0e8eb831"></script>
+</div><script src="_static/documentation_options.js?v=a7cecc57"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

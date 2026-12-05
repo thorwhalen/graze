@@ -275,10 +275,10 @@
 <span class="sd">    ...</span>
 <span class="sd">graze.share_links.ShareLinkResolutionError: That google_drive link is a folder; share the single file instead...</span>
 
-<span class="sd">Messages from this module name a link by :func:`redact_url` only (scheme, host, first path</span>
-<span class="sd">segment): share links carry bearer secrets in their path and query, and these messages are</span>
-<span class="sd">meant to be shown. Errors raised by :mod:`graze.guarded` itself still carry the full URL and</span>
-<span class="sd">the resolved address, so a web surface should word those itself rather than echo them.</span>
+<span class="sd">Messages from this module, and from :mod:`graze.guarded`, name a link by :func:`redact_url`</span>
+<span class="sd">only (scheme, host, first path segment): share links carry bearer secrets in their path and</span>
+<span class="sd">query, and these messages are meant to be shown. The full URL and any refused address are on</span>
+<span class="sd">the exceptions' ``url`` and ``address`` attributes.</span>
 
 <span class="sd">A provider whose download URL cannot be computed from the link, only asked for (iCloud's</span>
 <span class="sd">CloudKit ``records/resolve``), plugs in as a *lookup* (``lookups={'icloud': fn}``). The lookup</span>
@@ -310,6 +310,7 @@
     <span class="n">GuardedResponse</span><span class="p">,</span>
     <span class="n">HTTPStatusError</span><span class="p">,</span>
     <span class="n">guarded_open</span><span class="p">,</span>
+    <span class="n">redact_url</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">graze.share_links</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ResolvedShareLink</span><span class="p">,</span>
@@ -348,27 +349,6 @@
 <span class="c1">#: Declared types that mean "a page or a message", not media, when the bytes say nothing.</span>
 <span class="n">_TEXT_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"text/html"</span><span class="p">,</span> <span class="s2">"application/xhtml+xml"</span><span class="p">,</span> <span class="s2">"text/plain"</span><span class="p">})</span>
 <span class="n">MAX_FILENAME_CHARS</span> <span class="o">=</span> <span class="mi">255</span>
-
-
-<div class="viewcode-block" id="redact_url">
-<a class="viewcode-back" href="../../_autosummary/graze.media.html#graze.media.redact_url">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The URL with what can carry a secret removed: scheme, host and first path segment.</span>
-
-<span class="sd">    &gt;&gt;&gt; redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&amp;dl=0')</span>
-<span class="sd">    'https://www.dropbox.com/scl/…'</span>
-<span class="sd">    &gt;&gt;&gt; redact_url('not a url')</span>
-<span class="sd">    '(a link)'</span>
-<span class="sd">    """</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">parts</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"(a link)"</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">hostname</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"(a link)"</span>
-    <span class="n">first</span> <span class="o">=</span> <span class="n">parts</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">hostname</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">first</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">'/'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">…"</span></div>
-
 
 
 <div class="viewcode-block" id="clean_filename">
@@ -677,7 +657,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=0e8eb831"></script>
+</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

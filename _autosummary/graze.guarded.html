@@ -277,11 +277,11 @@ same check.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">guarded_fetch</span><span class="p">(</span><span class="s1">'http://169.254.169.254/latest/meta-data/'</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">    </span><span class="o">...</span>
-<span class="gr">graze.guarded.UnsafeTarget</span>: <span class="n">refusing http://169.254.169.254/latest/meta-data/: address 169.254.169.254 is not allowed</span>
+<span class="gr">graze.guarded.UnsafeTarget</span>: <span class="n">refusing http://169.254.169.254/latest/…: its address is not allowed</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">guarded_fetch</span><span class="p">(</span><span class="s1">'file:///etc/passwd'</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">    </span><span class="o">...</span>
-<span class="gr">graze.guarded.UnsafeTarget</span>: <span class="n">refusing file:///etc/passwd: scheme 'file' is not allowed (allowed: https, http)</span>
+<span class="gr">graze.guarded.UnsafeTarget</span>: <span class="n">refusing (a link): scheme 'file' is not allowed (allowed: https, http)</span>
 </pre></div>
 </div>
 <p><a class="reference internal" href="#graze.guarded.guarded_fetch" title="graze.guarded.guarded_fetch"><code class="xref py py-func docutils literal notranslate"><span class="pre">guarded_fetch()</span></code></a> returns the body as bytes. <a class="reference internal" href="#graze.guarded.guarded_open" title="graze.guarded.guarded_open"><code class="xref py py-func docutils literal notranslate"><span class="pre">guarded_open()</span></code></a> returns a
@@ -355,16 +355,16 @@ and the pin would be meaningless.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#graze.guarded.GuardedFetchError" title="graze.guarded.GuardedFetchError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GuardedFetchError</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#graze.guarded.GuardedFetchError" title="graze.guarded.GuardedFetchError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GuardedFetchError</span></code></a>([message, url, address])</p></td>
 <td><p>Base class of everything <a class="reference internal" href="#graze.guarded.guarded_fetch" title="graze.guarded.guarded_fetch"><code class="xref py py-func docutils literal notranslate"><span class="pre">guarded_fetch()</span></code></a> raises on purpose.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#graze.guarded.UnsafeTarget" title="graze.guarded.UnsafeTarget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UnsafeTarget</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#graze.guarded.UnsafeTarget" title="graze.guarded.UnsafeTarget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UnsafeTarget</span></code></a>([message, url, address])</p></td>
 <td><p>The URL, or a redirect hop of it, points somewhere a fetch must not go.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#graze.guarded.FetchLimitExceeded" title="graze.guarded.FetchLimitExceeded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FetchLimitExceeded</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#graze.guarded.FetchLimitExceeded" title="graze.guarded.FetchLimitExceeded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FetchLimitExceeded</span></code></a>([message, url, address])</p></td>
 <td><p>The fetch ran over its byte, time, or redirect budget.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#graze.guarded.FetchFailed" title="graze.guarded.FetchFailed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FetchFailed</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#graze.guarded.FetchFailed" title="graze.guarded.FetchFailed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FetchFailed</span></code></a>([message, url, address])</p></td>
 <td><p>The target was allowed but the network part failed (refused, reset, TLS...).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#graze.guarded.HTTPStatusError" title="graze.guarded.HTTPStatusError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HTTPStatusError</span></code></a>(message, *, status, url)</p></td>
@@ -395,23 +395,34 @@ Raise it with <code class="docutils literal notranslate"><span class="pre">max_b
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="graze.guarded.FetchFailed">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">FetchFailed</span></span><a class="reference internal" href="../_modules/graze/guarded.html#FetchFailed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.FetchFailed" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">FetchFailed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">address</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/guarded.html#FetchFailed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.FetchFailed" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#graze.guarded.GuardedFetchError" title="graze.guarded.GuardedFetchError"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedFetchError</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#OSError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">OSError</span></code></a></p>
 <p>The target was allowed but the network part failed (refused, reset, TLS…).</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="graze.guarded.FetchLimitExceeded">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">FetchLimitExceeded</span></span><a class="reference internal" href="../_modules/graze/guarded.html#FetchLimitExceeded"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.FetchLimitExceeded" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">FetchLimitExceeded</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">address</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/guarded.html#FetchLimitExceeded"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.FetchLimitExceeded" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#graze.guarded.GuardedFetchError" title="graze.guarded.GuardedFetchError"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedFetchError</span></code></a></p>
 <p>The fetch ran over its byte, time, or redirect budget.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="graze.guarded.GuardedFetchError">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">GuardedFetchError</span></span><a class="reference internal" href="../_modules/graze/guarded.html#GuardedFetchError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.GuardedFetchError" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">GuardedFetchError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">address</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/guarded.html#GuardedFetchError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.GuardedFetchError" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></a></p>
 <p>Base class of everything <a class="reference internal" href="#graze.guarded.guarded_fetch" title="graze.guarded.guarded_fetch"><code class="xref py py-func docutils literal notranslate"><span class="pre">guarded_fetch()</span></code></a> raises on purpose.</p>
+<p>Messages name a link by <code class="xref py py-func docutils literal notranslate"><span class="pre">redact_url()</span></code> only and never carry a resolved address:
+share links carry bearer secrets, and an address in a message lets a web surface that
+echoes it be used to probe the server’s network. The detail is on the attributes
+<code class="docutils literal notranslate"><span class="pre">url</span></code> (the full URL the failure concerns) and <code class="docutils literal notranslate"><span class="pre">address</span></code> (the refused address, as
+a string), either of which is <code class="docutils literal notranslate"><span class="pre">None</span></code> when it does not apply.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py class">
@@ -480,9 +491,11 @@ disk, say) should ask for a <code class="docutils literal notranslate"><span cla
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="graze.guarded.UnsafeTarget">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">UnsafeTarget</span></span><a class="reference internal" href="../_modules/graze/guarded.html#UnsafeTarget"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.UnsafeTarget" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.guarded.</span></span><span class="sig-name descname"><span class="pre">UnsafeTarget</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">address</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/guarded.html#UnsafeTarget"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.guarded.UnsafeTarget" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#graze.guarded.GuardedFetchError" title="graze.guarded.GuardedFetchError"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedFetchError</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
 <p>The URL, or a redirect hop of it, points somewhere a fetch must not go.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -503,7 +516,7 @@ if resolving takes longer than <code class="docutils literal notranslate"><span 
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">check_target</span><span class="p">(</span><span class="s1">'http://169.254.169.254/'</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">    </span><span class="o">...</span>
-<span class="gr">graze.guarded.UnsafeTarget</span>: <span class="n">refusing http://169.254.169.254/: address 169.254.169.254 is not allowed</span>
+<span class="gr">graze.guarded.UnsafeTarget</span>: <span class="n">refusing http://169.254.169.254/…: its address is not allowed</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">check_target</span><span class="p">(</span><span class="s1">'https://example.com/'</span><span class="p">,</span> <span class="n">resolver</span><span class="o">=</span><span class="k">lambda</span> <span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="p">[</span><span class="s1">'93.184.216.34'</span><span class="p">])</span>
 <span class="go">[IPv4Address('93.184.216.34')]</span>
 </pre></div>
@@ -668,7 +681,7 @@ a body). When a redirect leaves the original origin, only the caller headers in
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=0e8eb831"></script>
+</div><script src="../_static/documentation_options.js?v=a7cecc57"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

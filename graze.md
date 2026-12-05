@@ -1,4 +1,4 @@
-> built 2026-12-05 00:06 UTC from ef6c84c (master) · graze 0.1.54. Details: build_info.json
+> built 2026-12-05 21:04 UTC from 63fd112 (master) · graze 0.1.55. Details: build_info.json
 
 # index.html.md
 
@@ -488,7 +488,7 @@ add_share_link_resolver("my_host", resolve_my_host)
 
 ## Can I safely fetch a URL that someone else gave me?
 
-Yes, with `guarded_fetch`. A URL from a user, an LLM tool call or a webhook can point at `localhost`, a private network or cloud metadata (`169.254.169.254`): a server-side request forgery. `guarded_fetch` allows only `http`/`https` on ports 80/443, resolves the host **once**, refuses it unless **every** address is public, and then connects to exactly the address it checked (the `Host` header and TLS name stay the original). A DNS answer that changes between the check and the connect (DNS rebinding) therefore changes nothing. Every redirect hop goes through the same check, and the fetch has a wall-clock budget and a byte cap.
+Yes, with `guarded_fetch`. A URL from a user, an LLM tool call or a webhook can point at `localhost`, a private network or cloud metadata (`169.254.169.254`): a server-side request forgery. `guarded_fetch` allows only `http`/`https` on ports 80/443, resolves the host **once**, refuses it unless **every** address is public, and then connects to exactly the address it checked (the `Host` header and TLS name stay the original). A DNS answer that changes between the check and the connect (DNS rebinding) therefore changes nothing. Every redirect hop goes through the same check, and the fetch has a wall-clock budget and a byte cap. Error messages name a link by scheme, host and first path segment only (`redact_url`) and never carry a resolved address, so they are safe to show; the full `url` and the refused `address` are attributes of the exception.
 
 ```python
 from graze import guarded_fetch, guarded_open, graze
@@ -1513,11 +1513,11 @@ same check.
 >>> guarded_fetch('http://169.254.169.254/latest/meta-data/')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing http://169.254.169.254/latest/meta-data/: address 169.254.169.254 is not allowed
+graze.guarded.UnsafeTarget: refusing http://169.254.169.254/latest/…: its address is not allowed
 >>> guarded_fetch('file:///etc/passwd')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing file:///etc/passwd: scheme 'file' is not allowed (allowed: https, http)
+graze.guarded.UnsafeTarget: refusing (a link): scheme 'file' is not allowed (allowed: https, http)
 ```
 
 [`guarded_fetch()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_fetch) returns the body as bytes. [`guarded_open()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_open) returns a
@@ -1565,12 +1565,12 @@ and the pin would be meaningless.
 
 ### Exceptions
 
-| [`GuardedFetchError`](_autosummary/graze.guarded.html.md#graze.guarded.GuardedFetchError)                         | Base class of everything [`guarded_fetch()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_fetch) raises on purpose.   |
-|--------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`UnsafeTarget`](_autosummary/graze.guarded.html.md#graze.guarded.UnsafeTarget)                              | The URL, or a redirect hop of it, points somewhere a fetch must not go.                                        |
-| [`FetchLimitExceeded`](_autosummary/graze.guarded.html.md#graze.guarded.FetchLimitExceeded)                        | The fetch ran over its byte, time, or redirect budget.                                                         |
-| [`FetchFailed`](_autosummary/graze.guarded.html.md#graze.guarded.FetchFailed)                               | The target was allowed but the network part failed (refused, reset, TLS...).                                   |
-| [`HTTPStatusError`](_autosummary/graze.guarded.html.md#graze.guarded.HTTPStatusError)(message, \*, status, url) | The server answered with an error status (4xx or 5xx).                                                         |
+| [`GuardedFetchError`](_autosummary/graze.guarded.html.md#graze.guarded.GuardedFetchError)([message, url, address])   | Base class of everything [`guarded_fetch()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_fetch) raises on purpose.   |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [`UnsafeTarget`](_autosummary/graze.guarded.html.md#graze.guarded.UnsafeTarget)([message, url, address])        | The URL, or a redirect hop of it, points somewhere a fetch must not go.                                        |
+| [`FetchLimitExceeded`](_autosummary/graze.guarded.html.md#graze.guarded.FetchLimitExceeded)([message, url, address])  | The fetch ran over its byte, time, or redirect budget.                                                         |
+| [`FetchFailed`](_autosummary/graze.guarded.html.md#graze.guarded.FetchFailed)([message, url, address])         | The target was allowed but the network part failed (refused, reset, TLS...).                                   |
+| [`HTTPStatusError`](_autosummary/graze.guarded.html.md#graze.guarded.HTTPStatusError)(message, \*, status, url)    | The server answered with an error status (4xx or 5xx).                                                         |
 
 ### graze.guarded.CROSS_ORIGIN_SAFE_HEADERS *= frozenset({'accept', 'accept-encoding', 'accept-language', 'content-type', 'if-modified-since', 'if-none-match', 'if-range', 'range', 'user-agent'})*
 
@@ -1586,23 +1586,29 @@ Ports a fetch may target. `None` (passed as `allow_ports`) allows any port.
 Wall-clock budget for the whole fetch, redirects and body included, in seconds.
 Raise it with `max_bytes`: the defaults together assume about 1.7 MB/s.
 
-### *exception* graze.guarded.FetchFailed
+### *exception* graze.guarded.FetchFailed(message='', , url=None, address=None)
 
 Bases: [`GuardedFetchError`](_autosummary/graze.guarded.html.md#graze.guarded.GuardedFetchError), [`OSError`](https://docs.python.org/3/builtins/exceptions.html#OSError)
 
 The target was allowed but the network part failed (refused, reset, TLS…).
 
-### *exception* graze.guarded.FetchLimitExceeded
+### *exception* graze.guarded.FetchLimitExceeded(message='', , url=None, address=None)
 
 Bases: [`GuardedFetchError`](_autosummary/graze.guarded.html.md#graze.guarded.GuardedFetchError)
 
 The fetch ran over its byte, time, or redirect budget.
 
-### *exception* graze.guarded.GuardedFetchError
+### *exception* graze.guarded.GuardedFetchError(message='', , url=None, address=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 Base class of everything [`guarded_fetch()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_fetch) raises on purpose.
+
+Messages name a link by `redact_url()` only and never carry a resolved address:
+share links carry bearer secrets, and an address in a message lets a web surface that
+echoes it be used to probe the server’s network. The detail is on the attributes
+`url` (the full URL the failure concerns) and `address` (the refused address, as
+a string), either of which is `None` when it does not apply.
 
 ### *class* graze.guarded.GuardedResponse(url, status, reason, headers, address, max_bytes, \_response, \_connection, \_watchdog, \_bytes_read=0)
 
@@ -1649,7 +1655,7 @@ Bases: [`GuardedFetchError`](_autosummary/graze.guarded.html.md#graze.guarded.Gu
 
 The server answered with an error status (4xx or 5xx).
 
-### *exception* graze.guarded.UnsafeTarget
+### *exception* graze.guarded.UnsafeTarget(message='', , url=None, address=None)
 
 Bases: [`GuardedFetchError`](_autosummary/graze.guarded.html.md#graze.guarded.GuardedFetchError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -1676,7 +1682,7 @@ if resolving takes longer than `timeout`.
 >>> check_target('http://169.254.169.254/')
 Traceback (most recent call last):
     ...
-graze.guarded.UnsafeTarget: refusing http://169.254.169.254/: address 169.254.169.254 is not allowed
+graze.guarded.UnsafeTarget: refusing http://169.254.169.254/…: its address is not allowed
 >>> check_target('https://example.com/', resolver=lambda host, port: ['93.184.216.34'])
 [IPv4Address('93.184.216.34')]
 ```
@@ -1796,10 +1802,10 @@ Traceback (most recent call last):
 graze.share_links.ShareLinkResolutionError: That google_drive link is a folder; share the single file instead...
 ```
 
-Messages from this module name a link by [`redact_url()`](_autosummary/graze.media.html.md#graze.media.redact_url) only (scheme, host, first path
-segment): share links carry bearer secrets in their path and query, and these messages are
-meant to be shown. Errors raised by [`graze.guarded`](_autosummary/graze.guarded.html.md#module-graze.guarded) itself still carry the full URL and
-the resolved address, so a web surface should word those itself rather than echo them.
+Messages from this module, and from [`graze.guarded`](_autosummary/graze.guarded.html.md#module-graze.guarded), name a link by [`redact_url()`](_autosummary/graze.media.html.md#graze.media.redact_url)
+only (scheme, host, first path segment): share links carry bearer secrets in their path and
+query, and these messages are meant to be shown. The full URL and any refused address are on
+the exceptions’ `url` and `address` attributes.
 
 A provider whose download URL cannot be computed from the link, only asked for (iCloud’s
 CloudKit `records/resolve`), plugs in as a *lookup* (`lookups={'icloud': fn}`). The lookup
@@ -1933,6 +1939,10 @@ The URL with what can carry a secret removed: scheme, host and first path segmen
 ```pycon
 >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
 'https://www.dropbox.com/scl/…'
+>>> redact_url('https://bit.ly/SECRETTOKEN')
+'https://bit.ly/…'
+>>> redact_url('http://[::1]/a/b')
+'http://[::1]/a/…'
 >>> redact_url('not a url')
 '(a link)'
 ```
@@ -2720,18 +2730,16 @@ Yield the successive translations of `arg` by `method` through a stack of wrappe
 
 # About this build
 
-This documentation was built on **2026-12-05 00:06 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/ef6c84c6196377f1bce5af7baf11e464353c7e0d"><code>ef6c84c</code></a> on branch <code>master</code>, for **graze 0.1.54** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 21:04 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/63fd112afaabee232ecd2d9309b3b222057abcfb"><code>63fd112</code></a> on branch <code>master</code>, for **graze 0.1.55** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.54) is behind the latest release on PyPI (0.1.55): `pip install graze` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/graze/commit/ef6c84c6196377f1bce5af7baf11e464353c7e0d"><code>ef6c84c6196377f1bce5af7baf11e464353c7e0d</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/graze/commit/63fd112afaabee232ecd2d9309b3b222057abcfb"><code>63fd112afaabee232ecd2d9309b3b222057abcfb</code></a> |
 | Branch              | <code>master</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -2742,9 +2750,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/graze</code>                                                              |
-| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/47451740265">47451740265</a>     |
+| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/47568903985">47568903985</a>     |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>ef6c84c6196377f1bce5af7baf11e464353c7e0d</code> (in the history of the built commit) |
+| Event commit | <code>63fd112afaabee232ecd2d9309b3b222057abcfb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2769,13 +2777,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/graze/0.1.55/">0.1.55</a>, newer than the documented version (0.1.54).
+Latest release: <a href="https://pypi.org/project/graze/0.1.55/">0.1.55</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout ef6c84c6196377f1bce5af7baf11e464353c7e0d
+git checkout 63fd112afaabee232ecd2d9309b3b222057abcfb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -33,10 +33,10 @@ Traceback (most recent call last):
 graze.share_links.ShareLinkResolutionError: That google_drive link is a folder; share the single file instead...
 ```
 
-Messages from this module name a link by [`redact_url()`](#graze.media.redact_url) only (scheme, host, first path
-segment): share links carry bearer secrets in their path and query, and these messages are
-meant to be shown. Errors raised by [`graze.guarded`](graze.guarded.html.md#module-graze.guarded) itself still carry the full URL and
-the resolved address, so a web surface should word those itself rather than echo them.
+Messages from this module, and from [`graze.guarded`](graze.guarded.html.md#module-graze.guarded), name a link by [`redact_url()`](#graze.media.redact_url)
+only (scheme, host, first path segment): share links carry bearer secrets in their path and
+query, and these messages are meant to be shown. The full URL and any refused address are on
+the exceptions’ `url` and `address` attributes.
 
 A provider whose download URL cannot be computed from the link, only asked for (iCloud’s
 CloudKit `records/resolve`), plugs in as a *lookup* (`lookups={'icloud': fn}`). The lookup
@@ -170,6 +170,10 @@ The URL with what can carry a secret removed: scheme, host and first path segmen
 ```pycon
 >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
 'https://www.dropbox.com/scl/…'
+>>> redact_url('https://bit.ly/SECRETTOKEN')
+'https://bit.ly/…'
+>>> redact_url('http://[::1]/a/b')
+'http://[::1]/a/…'
 >>> redact_url('not a url')
 '(a link)'
 ```
