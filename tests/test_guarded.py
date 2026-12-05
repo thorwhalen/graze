@@ -744,6 +744,54 @@ class TestRedactedMessages:
         assert info.value.url == "ftp://h.example/p/SECRET?k=SECRET"
         assert info.value.address is None
 
-    def test_http_status_error_keeps_url_and_redacts_message(self):
-        err = guarded.HTTPStatusError("x", status=404, url="http://h.example/a/b?q=1")
-        assert err.url == "http://h.example/a/b?q=1" and err.status == 404
+    def test_a_lone_path_segment_is_the_secret_and_is_dropped(self):
+        assert guarded.redact_url("https://bit.ly/SECRETTOKEN") == "https://bit.ly/…"
+        assert guarded.redact_url("http://[::1]/a/b") == "http://[::1]/a/…"
+
+    def test_a_timeout_message_redacts_and_keeps_the_url(self):
+        listener = socket.create_server(("127.0.0.1", 0))  # accepts, never answers
+        port = listener.getsockname()[1]
+        url = "http://slow.example/a/SECRETPATH?k=SECRETQUERY"
+        try:
+            with pytest.raises(FetchLimitExceeded) as info:
+                guarded_fetch(
+                    url,
+                    resolver=fixed_resolver({"slow.example": [PUBLIC_IP]}),
+                    connector=lambda address, timeout: socket.create_connection(
+                        ("127.0.0.1", port), timeout=timeout
+                    ),
+                    timeout=0.3,
+                )
+        finally:
+            listener.close()
+        assert "SECRET" not in str(info.value)
+        assert info.value.url == url
+
+    def test_a_connect_failure_carries_the_url(self):
+        def refuse(address, timeout):
+            raise ConnectionRefusedError("nope")
+
+        url = "http://m.example/a/b?k=SECRET"
+        with pytest.raises(guarded.FetchFailed) as info:
+            guarded_fetch(
+                url,
+                resolver=fixed_resolver({"m.example": [PUBLIC_IP]}),
+                connector=refuse,
+            )
+        assert info.value.url == url and "SECRET" not in str(info.value)
+
+    def test_a_pasted_credential_is_not_echoed_as_a_scheme(self):
+        with pytest.raises(UnsafeTarget) as info:
+            guarded.check_target("alice:hunter2@host.example/x")
+        assert "alice" not in str(info.value) and "hunter2" not in str(info.value)
+
+    def test_errors_survive_pickling_with_their_attributes(self):
+        import pickle
+
+        err = guarded.UnsafeTarget("m", url="http://h/a/b", address="10.0.0.5")
+        back = pickle.loads(pickle.dumps(err))
+        assert (back.url, back.address, str(back)) == ("http://h/a/b", "10.0.0.5", "m")
+        status = pickle.loads(
+            pickle.dumps(guarded.HTTPStatusError("m", status=404, url="http://h/x"))
+        )
+        assert (status.status, status.url) == (404, "http://h/x")

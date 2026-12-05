@@ -147,6 +147,10 @@ def redact_url(url: str) -> str:
 
     >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
     'https://www.dropbox.com/scl/…'
+    >>> redact_url('https://bit.ly/SECRETTOKEN')
+    'https://bit.ly/…'
+    >>> redact_url('http://[::1]/a/b')
+    'http://[::1]/a/…'
     >>> redact_url('not a url')
     '(a link)'
     """
@@ -156,8 +160,19 @@ def redact_url(url: str) -> str:
         return "(a link)"
     if not parts.scheme or not parts.hostname:
         return "(a link)"
-    first = parts.path.lstrip("/").split("/", 1)[0]
-    return f"{parts.scheme}://{parts.hostname}/{first + '/' if first else ''}…"
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    first, more, _ = parts.path.lstrip("/").partition("/")
+    # A lone segment ('https://bit.ly/TOKEN') is the secret itself: keep it only when
+    # more path follows it ('/scl/fi/<id>/...').
+    return f"{parts.scheme}://{host}/{first + '/' if first and more else ''}…"
+
+
+def _rebuild_error(cls, args, state):
+    """Unpickle a guarded error, attributes included (their constructors differ)."""
+    error = cls.__new__(cls)
+    error.args = args
+    error.__dict__.update(state)
+    return error
 
 
 class GuardedFetchError(Exception):
@@ -176,6 +191,9 @@ class GuardedFetchError(Exception):
         super().__init__(message)
         self.url = url
         self.address = None if address is None else str(address)
+
+    def __reduce__(self):
+        return (_rebuild_error, (type(self), self.args, self.__dict__.copy()))
 
 
 class UnsafeTarget(GuardedFetchError, ValueError):
@@ -549,6 +567,18 @@ class _Target:
         return self.scheme, self.host, self.port
 
 
+#: Schemes worth naming in a message; any other string before the first ``:`` may be the
+#: front half of a pasted ``user:password``, so it is not echoed.
+_NAMEABLE_SCHEMES = frozenset(
+    {"file", "ftp", "sftp", "gopher", "data", "javascript", "ws", "wss", "ldap", "dict"}
+    | set(_DEFAULT_PORTS)
+)
+
+
+def _shown_scheme(scheme: str) -> str:
+    return f"scheme {scheme!r}" if scheme in _NAMEABLE_SCHEMES else "that scheme"
+
+
 def _check_url(url: str, *, allow_schemes, allow_ports) -> _Target:
     """The parsed ``url``, or :class:`UnsafeTarget` if it may not be fetched."""
     try:
@@ -561,7 +591,7 @@ def _check_url(url: str, *, allow_schemes, allow_ports) -> _Target:
     scheme = parts.scheme.lower()
     if scheme not in allow_schemes or scheme not in _DEFAULT_PORTS:
         raise UnsafeTarget(
-            f"refusing {redact_url(url)}: scheme {scheme!r} is not allowed "
+            f"refusing {redact_url(url)}: {_shown_scheme(scheme)} is not allowed "
             f"(allowed: {', '.join(allow_schemes)})",
             url=url,
         )
@@ -760,7 +790,9 @@ def _open_following_redirects(
     current = url
 
     def out_of_time():
-        return FetchLimitExceeded(f"fetching {url} ran over its time budget")
+        return FetchLimitExceeded(
+            f"fetching {redact_url(url)} ran over its time budget", url=url
+        )
 
     for _ in range(max_redirects + 1):
         target, addresses = _check_hop(
@@ -773,19 +805,26 @@ def _open_following_redirects(
         )
         if watchdog.remaining() <= 0:
             raise out_of_time()
-        connection = _pinned_connection(
-            target.scheme,
-            target.host,
-            target.port,
-            addresses,
-            watchdog=watchdog,
-            connector=connector,
-            ssl_context=ssl_context,
-        )
+        try:
+            connection = _pinned_connection(
+                target.scheme,
+                target.host,
+                target.port,
+                addresses,
+                watchdog=watchdog,
+                connector=connector,
+                ssl_context=ssl_context,
+            )
+        except GuardedFetchError as e:
+            if e.url is None:
+                e.url = current
+            raise
         try:
             connection.request(method, target.path, body=body, headers=request_headers)
             response = connection.getresponse()
-        except GuardedFetchError:
+        except GuardedFetchError as e:
+            if e.url is None:
+                e.url = current
             watchdog.release()
             connection.close()
             raise
