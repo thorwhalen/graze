@@ -49,6 +49,7 @@ from graze.guarded import (
 from graze.media import (
     FetchedMedia,
     fetch_media,
+    ShareLinkLookup,
     FETCH_MEDIA_ERRORS,
     redact_url,
     clean_filename,
