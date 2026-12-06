@@ -240,6 +240,43 @@ class TestRedirects:
                 connector=recorder,
             )
 
+    def test_a_redirect_to_an_absent_name_reads_like_one_to_a_private_name(
+        self, recorder
+    ):
+        """A surface echoing the class or message must not tell the two apart (#41)."""
+
+        def resolver(host, port):
+            if host == "public.example":
+                return [PUBLIC_IP]
+            if host == "internal.example":
+                return ["10.0.0.5"]
+            raise socket.gaierror(socket.EAI_NONAME, "unknown")
+
+        seen = {}
+        for name in ("internal.example", "absent.example"):
+            with pytest.raises(UnsafeTarget) as info:
+                guarded_fetch(
+                    f"http://public.example/redirect?to=http://{name}/x",
+                    resolver=resolver,
+                    connector=recorder,
+                )
+            seen[name] = info.value
+        assert type(seen["internal.example"]) is type(seen["absent.example"])
+        assert str(seen["internal.example"]).replace("internal", "absent") == str(
+            seen["absent.example"]
+        )
+        assert "10.0.0.5" not in str(seen["internal.example"])
+        assert seen["absent.example"].__cause__ is None  # nothing in the chain says why
+
+    def test_the_first_url_keeps_its_own_failure_class_as_documented(self, recorder):
+        def resolver(host, port):
+            raise socket.gaierror(socket.EAI_NONAME, "unknown")
+
+        with pytest.raises(guarded.FetchFailed):
+            guarded_fetch(
+                "http://absent.example/x", resolver=resolver, connector=recorder
+            )
+
     @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
     def test_redirect_to_a_public_host_is_followed(self, recorder, status):
         resolver = fixed_resolver(

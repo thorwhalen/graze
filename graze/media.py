@@ -213,15 +213,21 @@ def _look_up(
         if error.status in _NOT_PUBLIC_STATUSES:
             raise ShareLinkResolutionError(
                 f"That {resolved.provider} link is not public (HTTP {error.status}): set it "
-                f"to 'anyone with the link' and try again."
+                f"to 'anyone with the link' and try again.",
+                url=resolved.url,
+                provider=resolved.provider,
             ) from error
         raise ShareLinkResolutionError(
-            f"Could not look up that {resolved.provider} link ({shown}): HTTP {error.status}."
+            f"Could not look up that {resolved.provider} link ({shown}): HTTP {error.status}.",
+            url=resolved.url,
+            provider=resolved.provider,
         ) from error
     except Exception as error:
         raise ShareLinkResolutionError(
             f"Could not look up that {resolved.provider} link ({shown}): "
-            f"{type(error).__name__}."
+            f"{type(error).__name__}.",
+            url=resolved.url,
+            provider=resolved.provider,
         ) from error
     finally:
         for response in opened:
@@ -229,7 +235,9 @@ def _look_up(
     if not isinstance(found, ResolvedShareLink):
         raise ShareLinkResolutionError(
             f"Could not look up that {resolved.provider} link ({shown}): the lookup "
-            f"returned {type(found).__name__}, not a ResolvedShareLink."
+            f"returned {type(found).__name__}, not a ResolvedShareLink.",
+            url=resolved.url,
+            provider=resolved.provider,
         )
     # the provider stays the one the link was recognised as
     return replace(found, provider=resolved.provider)
@@ -239,7 +247,9 @@ def _refuse_folder(resolved: ResolvedShareLink) -> None:
     if resolved.kind in (ShareLinkKind.FOLDER, ShareLinkKind.ARCHIVE):
         raise ShareLinkResolutionError(
             f"That {resolved.provider} link is a folder; share the single file instead "
-            f"({redact_url(resolved.url)})."
+            f"({redact_url(resolved.url)}).",
+            url=resolved.url,
+            provider=resolved.provider,
         )
 
 
@@ -299,7 +309,9 @@ def fetch_media(
     shown = redact_url(resolved.url)
     if resolved.direct_url is None:
         raise ShareLinkResolutionError(
-            f"Cannot fetch this {resolved.provider} link ({shown}). {resolved.reason}"
+            f"Cannot fetch this {resolved.provider} link ({shown}). {resolved.reason}",
+            url=resolved.url,
+            provider=resolved.provider,
         )
     try:
         response = guarded_open(resolved.direct_url, **guarded_open_options)
@@ -307,7 +319,9 @@ def fetch_media(
         if resolved.provider != "http" and error.status in _NOT_PUBLIC_STATUSES:
             raise ShareLinkResolutionError(
                 f"That {resolved.provider} link is not public (HTTP {error.status}): set it "
-                f"to 'anyone with the link' and try again."
+                f"to 'anyone with the link' and try again.",
+                url=resolved.url,
+                provider=resolved.provider,
             ) from error
         raise
     with response:

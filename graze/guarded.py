@@ -296,8 +296,19 @@ def _resolve_and_check(
     resolver: Resolver,
     is_allowed_address: AddressPolicy,
     deadline: float,
+    redirected: bool = False,
 ) -> list[IPAddress]:
     """Resolve ``host`` once and return its addresses, all of which passed the policy.
+
+    On a redirect hop (``redirected``) a name that does not resolve is refused exactly
+    as a name that resolves to a forbidden address is (same class, same wording): the
+    redirect target is chosen by the remote server, and a surface that echoes the class
+    or the message would otherwise tell internal names from absent ones. Only the class
+    and the message are meant to be shown: ``address`` (set for a forbidden address) is
+    for the operator. The first URL keeps ``FetchFailed`` for a name that does not
+    resolve, because it is the caller's own input and a typo is worth naming: a surface
+    that fetches URLs typed by untrusted users must collapse ``FetchFailed`` and
+    ``UnsafeTarget`` itself.
 
     One disallowed address refuses the whole host: a name answering both a public and
     a private address is exactly what a rebinding attack looks like.
@@ -313,10 +324,14 @@ def _resolve_and_check(
                 url=url,
             ) from e
         except (OSError, UnicodeError) as e:
+            if redirected:
+                raise _not_allowed(url) from None
             raise FetchFailed(
                 f"cannot resolve host {host!r} of {redact_url(url)}", url=url
             ) from e
         if not raw_addresses:
+            if redirected:
+                raise _not_allowed(url)
             raise FetchFailed(
                 f"host {host!r} of {redact_url(url)} resolved to no address", url=url
             )
@@ -330,12 +345,17 @@ def _resolve_and_check(
             ) from e
     for address in addresses:
         if not is_allowed_address(address):
-            raise UnsafeTarget(
-                f"refusing {redact_url(url)}: its address is not allowed",
-                url=url,
-                address=address,
-            )
+            raise _not_allowed(url, address=address)
     return addresses
+
+
+def _not_allowed(url: str, *, address=None) -> "UnsafeTarget":
+    """The one refusal for a target that is forbidden or, on a redirect, unresolvable."""
+    return UnsafeTarget(
+        f"refusing {redact_url(url)}: its address is not allowed",
+        url=url,
+        address=address,
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -621,7 +641,14 @@ def _redirect_target(current: str, location: str) -> str:
 
 
 def _check_hop(
-    url: str, *, allow_schemes, allow_ports, is_allowed_address, resolver, deadline
+    url: str,
+    *,
+    allow_schemes,
+    allow_ports,
+    is_allowed_address,
+    resolver,
+    deadline,
+    redirected: bool = False,
 ) -> tuple[_Target, list[IPAddress]]:
     """One hop's whole check: the URL itself, then its host's resolved addresses."""
     target = _check_url(url, allow_schemes=allow_schemes, allow_ports=allow_ports)
@@ -632,6 +659,7 @@ def _check_hop(
         resolver=resolver,
         is_allowed_address=is_allowed_address,
         deadline=deadline,
+        redirected=redirected,
     )
     return target, addresses
 
@@ -794,7 +822,7 @@ def _open_following_redirects(
             f"fetching {redact_url(url)} ran over its time budget", url=url
         )
 
-    for _ in range(max_redirects + 1):
+    for hop in range(max_redirects + 1):
         target, addresses = _check_hop(
             current,
             allow_schemes=allow_schemes,
@@ -802,6 +830,7 @@ def _open_following_redirects(
             is_allowed_address=is_allowed_address,
             resolver=resolver,
             deadline=watchdog.deadline,
+            redirected=hop > 0,
         )
         if watchdog.remaining() <= 0:
             raise out_of_time()

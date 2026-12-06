@@ -8,6 +8,7 @@ import urllib
 import re
 from io import BytesIO
 
+from graze.guarded import redact_url
 from graze.share_links import (
     ShareLinkResolutionError,
     direct_download_url,
@@ -396,10 +397,13 @@ def google_drive_download_url(url):
     """
     resolved = resolve_share_url(url)
     if resolved.provider != "google_drive":
-        raise ValueError(f"Not a Google Drive url: {url}")
+        raise ValueError(f"Not a Google Drive url: {redact_url(url)}")
     if resolved.direct_url is None:
         raise ShareLinkResolutionError(
-            f"Cannot resolve this Google Drive url ({url}). {resolved.reason}"
+            f"Cannot resolve this Google Drive url ({redact_url(url)}). "
+            f"{resolved.reason}",
+            url=url,
+            provider=resolved.provider,
         )
     return resolved.direct_url
 
@@ -454,7 +458,7 @@ def url_with_virus_scan_confirmation_token(url, page_html):
     if not confirm_token_match:
         raise ValueError(
             "Could not find the confirmation token for the virus scan page of url: "
-            f" {url}."
+            f" {redact_url(url)}."
         )
 
     confirmation_token = confirm_token_match.group(1)

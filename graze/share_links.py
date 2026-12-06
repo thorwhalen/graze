@@ -76,6 +76,8 @@ from enum import Enum
 from typing import Callable, Mapping, Optional
 from urllib.parse import urlsplit, urlunsplit, unquote
 
+from graze.guarded import redact_url
+
 # --------------------------------------------------------------------------------------
 # The vocabulary
 
@@ -108,7 +110,19 @@ class ShareLinkKind(str, Enum):
 
 
 class ShareLinkResolutionError(ValueError):
-    """Raised when a share link cannot be resolved to a direct-download URL."""
+    """Raised when a share link cannot be resolved to a direct-download URL.
+
+    The message names the link by :func:`~graze.guarded.redact_url` only (share links
+    carry bearer secrets, and a message is what a surface echoes); the full URL is on
+    ``url`` and the provider on ``provider``.
+    """
+
+    def __init__(
+        self, message: str = "", *, url: Optional[str] = None, provider=None
+    ) -> None:
+        super().__init__(message)
+        self.url = url
+        self.provider = provider
 
 
 @dataclass(frozen=True)
@@ -148,7 +162,7 @@ class ResolvedShareLink:
     >>> ResolvedShareLink('https://x/y', 'nope', ShareLinkKind.UNKNOWN)
     Traceback (most recent call last):
         ...
-    ValueError: An unresolved ResolvedShareLink must carry a reason (url: https://x/y)
+    ValueError: An unresolved ResolvedShareLink must carry a reason (url: https://x/…)
     """
 
     url: str
@@ -162,11 +176,11 @@ class ResolvedShareLink:
     def __post_init__(self):
         if self.direct_url is None and not self.reason:
             raise ValueError(
-                f"An unresolved ResolvedShareLink must carry a reason (url: {self.url})"
+                f"An unresolved ResolvedShareLink must carry a reason (url: {redact_url(self.url)})"
             )
         if self.download_endpoint and self.direct_url is None:
             raise ValueError(
-                f"Only a resolved link has a download endpoint (url: {self.url})"
+                f"Only a resolved link has a download endpoint (url: {redact_url(self.url)})"
             )
 
     @property
@@ -349,7 +363,7 @@ def resolve_dropbox(url: str) -> Optional[ResolvedShareLink]:
             reason=(
                 "Unrecognised Dropbox share-link form. graze knows /scl/fi/ and /s/ "
                 "(file) and /scl/fo/ and /sh/ (folder, downloads as a ZIP); this path "
-                f"is {path!r}. Measure what the link serves, then register an adapter "
+                "is not one of them (it is not echoed: it can carry the link's token). Measure what the link serves, then register an adapter "
                 "with add_share_link_resolver."
             ),
         )
@@ -509,7 +523,7 @@ def resolve_google_drive(url: str) -> Optional[ResolvedShareLink]:
             reason=(
                 "Google Drive folder links have no direct-download URL: enumerating "
                 "a folder needs the Drive API (files.list with "
-                f"q=\"'{folder_id}' in parents\") and a credential. graze refuses "
+                "q=\"'<folder id>' in parents\") and a credential. graze refuses "
                 "rather than resolve a folder id as if it were a file id."
             ),
         )
@@ -748,6 +762,8 @@ def direct_download_url(
     if resolved.direct_url is None:
         raise ShareLinkResolutionError(
             f"Cannot resolve this {resolved.provider} link to a direct-download URL "
-            f"({resolved.url}). {resolved.reason}"
+            f"({redact_url(resolved.url)}). {resolved.reason}",
+            url=resolved.url,
+            provider=resolved.provider,
         )
     return resolved.direct_url
