@@ -467,15 +467,21 @@
         <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="n">_NOT_PUBLIC_STATUSES</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link is not public (HTTP </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">): set it "</span>
-                <span class="sa">f</span><span class="s2">"to 'anyone with the link' and try again."</span>
+                <span class="sa">f</span><span class="s2">"to 'anyone with the link' and try again."</span><span class="p">,</span>
+                <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+                <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): HTTP </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">."</span>
+            <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): HTTP </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">."</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
     <span class="k">finally</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">response</span> <span class="ow">in</span> <span class="n">opened</span><span class="p">:</span>
@@ -483,7 +489,9 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">ResolvedShareLink</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Could not look up that </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">): the lookup "</span>
-            <span class="sa">f</span><span class="s2">"returned </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, not a ResolvedShareLink."</span>
+            <span class="sa">f</span><span class="s2">"returned </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, not a ResolvedShareLink."</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="c1"># the provider stays the one the link was recognised as</span>
     <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span>
@@ -493,7 +501,9 @@
     <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">FOLDER</span><span class="p">,</span> <span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">ARCHIVE</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link is a folder; share the single file instead "</span>
-            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">)."</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">)."</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
         <span class="p">)</span>
 
 
@@ -555,7 +565,9 @@
     <span class="n">shown</span> <span class="o">=</span> <span class="n">redact_url</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Cannot fetch this </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"Cannot fetch this </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">response</span> <span class="o">=</span> <span class="n">guarded_open</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span><span class="p">,</span> <span class="o">**</span><span class="n">guarded_open_options</span><span class="p">)</span>
@@ -563,7 +575,9 @@
         <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">provider</span> <span class="o">!=</span> <span class="s2">"http"</span> <span class="ow">and</span> <span class="n">error</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="n">_NOT_PUBLIC_STATUSES</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link is not public (HTTP </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">): set it "</span>
-                <span class="sa">f</span><span class="s2">"to 'anyone with the link' and try again."</span>
+                <span class="sa">f</span><span class="s2">"to 'anyone with the link' and try again."</span><span class="p">,</span>
+                <span class="n">url</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+                <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
         <span class="k">raise</span>
     <span class="k">with</span> <span class="n">response</span><span class="p">:</span>
@@ -657,7 +671,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

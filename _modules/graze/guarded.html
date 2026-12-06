@@ -568,8 +568,19 @@
     <span class="n">resolver</span><span class="p">:</span> <span class="n">Resolver</span><span class="p">,</span>
     <span class="n">is_allowed_address</span><span class="p">:</span> <span class="n">AddressPolicy</span><span class="p">,</span>
     <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">redirected</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">IPAddress</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Resolve ``host`` once and return its addresses, all of which passed the policy.</span>
+
+<span class="sd">    On a redirect hop (``redirected``) a name that does not resolve is refused exactly</span>
+<span class="sd">    as a name that resolves to a forbidden address is (same class, same wording): the</span>
+<span class="sd">    redirect target is chosen by the remote server, and a surface that echoes the class</span>
+<span class="sd">    or the message would otherwise tell internal names from absent ones. Only the class</span>
+<span class="sd">    and the message are meant to be shown: ``address`` (set for a forbidden address) is</span>
+<span class="sd">    for the operator. The first URL keeps ``FetchFailed`` for a name that does not</span>
+<span class="sd">    resolve, because it is the caller's own input and a typo is worth naming: a surface</span>
+<span class="sd">    that fetches URLs typed by untrusted users must collapse ``FetchFailed`` and</span>
+<span class="sd">    ``UnsafeTarget`` itself.</span>
 
 <span class="sd">    One disallowed address refuses the whole host: a name answering both a public and</span>
 <span class="sd">    a private address is exactly what a rebinding attack looks like.</span>
@@ -585,10 +596,14 @@
                 <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">UnicodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">redirected</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">_not_allowed</span><span class="p">(</span><span class="n">url</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
             <span class="k">raise</span> <span class="n">FetchFailed</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"cannot resolve host </span><span class="si">{</span><span class="n">host</span><span class="si">!r}</span><span class="s2"> of </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">raw_addresses</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">redirected</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">_not_allowed</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">FetchFailed</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"host </span><span class="si">{</span><span class="n">host</span><span class="si">!r}</span><span class="s2"> of </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2"> resolved to no address"</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span>
             <span class="p">)</span>
@@ -602,12 +617,17 @@
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
     <span class="k">for</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">addresses</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">is_allowed_address</span><span class="p">(</span><span class="n">address</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">UnsafeTarget</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"refusing </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">: its address is not allowed"</span><span class="p">,</span>
-                <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
-                <span class="n">address</span><span class="o">=</span><span class="n">address</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="k">raise</span> <span class="n">_not_allowed</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">address</span><span class="o">=</span><span class="n">address</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">addresses</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_allowed</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">address</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"UnsafeTarget"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The one refusal for a target that is forbidden or, on a redirect, unresolvable."""</span>
+    <span class="k">return</span> <span class="n">UnsafeTarget</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"refusing </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">: its address is not allowed"</span><span class="p">,</span>
+        <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
+        <span class="n">address</span><span class="o">=</span><span class="n">address</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <span class="c1"># --------------------------------------------------------------------------------------</span>
@@ -902,7 +922,14 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_hop</span><span class="p">(</span>
-    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_schemes</span><span class="p">,</span> <span class="n">allow_ports</span><span class="p">,</span> <span class="n">is_allowed_address</span><span class="p">,</span> <span class="n">resolver</span><span class="p">,</span> <span class="n">deadline</span>
+    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">allow_schemes</span><span class="p">,</span>
+    <span class="n">allow_ports</span><span class="p">,</span>
+    <span class="n">is_allowed_address</span><span class="p">,</span>
+    <span class="n">resolver</span><span class="p">,</span>
+    <span class="n">deadline</span><span class="p">,</span>
+    <span class="n">redirected</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">_Target</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">IPAddress</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""One hop's whole check: the URL itself, then its host's resolved addresses."""</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">_check_url</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">allow_schemes</span><span class="o">=</span><span class="n">allow_schemes</span><span class="p">,</span> <span class="n">allow_ports</span><span class="o">=</span><span class="n">allow_ports</span><span class="p">)</span>
@@ -913,6 +940,7 @@
         <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">,</span>
         <span class="n">is_allowed_address</span><span class="o">=</span><span class="n">is_allowed_address</span><span class="p">,</span>
         <span class="n">deadline</span><span class="o">=</span><span class="n">deadline</span><span class="p">,</span>
+        <span class="n">redirected</span><span class="o">=</span><span class="n">redirected</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">target</span><span class="p">,</span> <span class="n">addresses</span>
 
@@ -1081,7 +1109,7 @@
             <span class="sa">f</span><span class="s2">"fetching </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2"> ran over its time budget"</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span>
         <span class="p">)</span>
 
-    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">max_redirects</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">hop</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">max_redirects</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
         <span class="n">target</span><span class="p">,</span> <span class="n">addresses</span> <span class="o">=</span> <span class="n">_check_hop</span><span class="p">(</span>
             <span class="n">current</span><span class="p">,</span>
             <span class="n">allow_schemes</span><span class="o">=</span><span class="n">allow_schemes</span><span class="p">,</span>
@@ -1089,6 +1117,7 @@
             <span class="n">is_allowed_address</span><span class="o">=</span><span class="n">is_allowed_address</span><span class="p">,</span>
             <span class="n">resolver</span><span class="o">=</span><span class="n">resolver</span><span class="p">,</span>
             <span class="n">deadline</span><span class="o">=</span><span class="n">watchdog</span><span class="o">.</span><span class="n">deadline</span><span class="p">,</span>
+            <span class="n">redirected</span><span class="o">=</span><span class="n">hop</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">watchdog</span><span class="o">.</span><span class="n">remaining</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">out_of_time</span><span class="p">()</span>
@@ -1230,7 +1259,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -398,7 +398,7 @@ hop is the transport layer’s job.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#graze.share_links.ShareLinkResolutionError" title="graze.share_links.ShareLinkResolutionError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShareLinkResolutionError</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#graze.share_links.ShareLinkResolutionError" title="graze.share_links.ShareLinkResolutionError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShareLinkResolutionError</span></code></a>([message, url, ...])</p></td>
 <td><p>Raised when a share link cannot be resolved to a direct-download URL.</p></td>
 </tr>
 </tbody>
@@ -478,7 +478,7 @@ when the response names none.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ResolvedShareLink</span><span class="p">(</span><span class="s1">'https://x/y'</span><span class="p">,</span> <span class="s1">'nope'</span><span class="p">,</span> <span class="n">ShareLinkKind</span><span class="o">.</span><span class="n">UNKNOWN</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">    </span><span class="o">...</span>
-<span class="gr">ValueError</span>: <span class="n">An unresolved ResolvedShareLink must carry a reason (url: https://x/y)</span>
+<span class="gr">ValueError</span>: <span class="n">An unresolved ResolvedShareLink must carry a reason (url: https://x/…)</span>
 </pre></div>
 </div>
 <dl class="py property">
@@ -509,9 +509,14 @@ offers <strong>no</strong> URL that downloads it – listing it needs an API cre
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="graze.share_links.ShareLinkResolutionError">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.share_links.</span></span><span class="sig-name descname"><span class="pre">ShareLinkResolutionError</span></span><a class="reference internal" href="../_modules/graze/share_links.html#ShareLinkResolutionError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.share_links.ShareLinkResolutionError" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">graze.share_links.</span></span><span class="sig-name descname"><span class="pre">ShareLinkResolutionError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provider</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/share_links.html#ShareLinkResolutionError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.share_links.ShareLinkResolutionError" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
 <p>Raised when a share link cannot be resolved to a direct-download URL.</p>
+<p>The message names the link by <code class="xref py py-func docutils literal notranslate"><span class="pre">redact_url()</span></code> only (share links
+carry bearer secrets, and a message is what a surface echoes); the full URL is on
+<code class="docutils literal notranslate"><span class="pre">url</span></code> and the provider on <code class="docutils literal notranslate"><span class="pre">provider</span></code>.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py data">
@@ -872,7 +877,7 @@ extend it with <a class="reference internal" href="#graze.share_links.add_share_
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

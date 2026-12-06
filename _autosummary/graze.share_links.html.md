@@ -112,8 +112,8 @@ hop is the transport layer’s job.
 
 ### Exceptions
 
-| [`ShareLinkResolutionError`](#graze.share_links.ShareLinkResolutionError)   | Raised when a share link cannot be resolved to a direct-download URL.   |
-|-----------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`ShareLinkResolutionError`](#graze.share_links.ShareLinkResolutionError)([message, url, ...])   | Raised when a share link cannot be resolved to a direct-download URL.   |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 
 ### graze.share_links.DROPBOX_CONTENT_HOST *= 'dl.dropboxusercontent.com'*
 
@@ -180,7 +180,7 @@ An unresolved link must say why – an adapter that refuses silently is a bug:
 >>> ResolvedShareLink('https://x/y', 'nope', ShareLinkKind.UNKNOWN)
 Traceback (most recent call last):
     ...
-ValueError: An unresolved ResolvedShareLink must carry a reason (url: https://x/y)
+ValueError: An unresolved ResolvedShareLink must carry a reason (url: https://x/…)
 ```
 
 #### *property* resolved *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
@@ -207,11 +207,15 @@ offers **no** URL that downloads it – listing it needs an API credential.
 True
 ```
 
-### *exception* graze.share_links.ShareLinkResolutionError
+### *exception* graze.share_links.ShareLinkResolutionError(message='', , url=None, provider=None)
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 Raised when a share link cannot be resolved to a direct-download URL.
+
+The message names the link by `redact_url()` only (share links
+carry bearer secrets, and a message is what a surface echoes); the full URL is on
+`url` and the provider on `provider`.
 
 ### graze.share_links.ShareLinkResolver
 

@@ -256,6 +256,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesIO</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">graze.guarded</span><span class="w"> </span><span class="kn">import</span> <span class="n">redact_url</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">graze.share_links</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ShareLinkResolutionError</span><span class="p">,</span>
     <span class="n">direct_download_url</span><span class="p">,</span>
@@ -685,10 +686,13 @@
 <span class="sd">    """</span>
     <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_share_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">provider</span> <span class="o">!=</span> <span class="s2">"google_drive"</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Not a Google Drive url: </span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Not a Google Drive url: </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ShareLinkResolutionError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Cannot resolve this Google Drive url (</span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"Cannot resolve this Google Drive url (</span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">). "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span></div>
 
@@ -749,7 +753,7 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="n">confirm_token_match</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"Could not find the confirmation token for the virus scan page of url: "</span>
-            <span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">."</span>
+            <span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
 
     <span class="n">confirmation_token</span> <span class="o">=</span> <span class="n">confirm_token_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
@@ -843,7 +847,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
