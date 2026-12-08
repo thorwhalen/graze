@@ -81,6 +81,7 @@ convention = "google"
 minversion = "6.0"
 testpaths = [
     "tests",
+    "graze/tests",
 ]
 doctest_optionflags = [
     "NORMALIZE_WHITESPACE",
