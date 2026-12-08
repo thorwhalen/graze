@@ -1,4 +1,8 @@
-"""Keep the tests offline and out of the real home folder."""
+"""Keep the tests offline, and `~` paths out of the real home folder.
+
+The default cache folder is fixed when `graze.base` is imported, so a test
+using it must pass its own.
+"""
 
 import io
 import sys
