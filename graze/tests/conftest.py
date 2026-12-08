@@ -29,7 +29,11 @@ def pytest_collection_modifyitems(items):
     if sys.platform == "win32":
         for item in items:
             if item.name in _FAILS_ON_WINDOWS:
-                item.add_marker(pytest.mark.xfail(reason="https://github.com/thorwhalen/graze/issues/46"))
+                item.add_marker(
+                    pytest.mark.xfail(
+                        reason="https://github.com/thorwhalen/graze/issues/46"
+                    )
+                )
 
 
 @pytest.fixture(autouse=True)
