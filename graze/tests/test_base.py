@@ -1615,3 +1615,17 @@ def test_graze_base_keys_values_items():
     items = dict(g.items())
     assert test_url_1 in items
     assert test_url_2 in items
+
+
+def test_keys_listed_with_a_windows_separator_turn_back_into_urls(monkeypatch):
+    from graze import base
+
+    url = "https://example.com/test/deeper/file.txt"
+    key = base.url_to_localpath(url)
+    assert key == "https/example.com_f/test_f/deeper_f/file.txt"
+    monkeypatch.setattr(base, "psep", "\\")
+    assert base.localpath_to_url(key.replace("/", "\\")) == url
+    # written before keys were "/"-separated: no folder suffix, nothing cut off the names
+    assert base.localpath_to_url("https\\example.com\\test\\file.txt") == (
+        "https://example.com/test/file.txt"
+    )

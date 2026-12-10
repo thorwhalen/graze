@@ -5,7 +5,6 @@ using it must pass its own.
 """
 
 import io
-import sys
 from pathlib import Path
 from urllib import request as urllib_request
 
@@ -13,32 +12,6 @@ import pytest
 import requests
 
 from graze.tests.test_base import test_url_1
-
-#: Fail on Windows, where URL-derived paths are split on the wrong separator:
-#: https://github.com/thorwhalen/graze/issues/46
-_FAILS_ON_WINDOWS = {
-    "test_url_to_localpath",
-    "test_localpath_to_url",
-    "test_local_grazed",
-    "test_graze_basic",
-    "test_graze_class_iteration",
-    "test_graze_class_keys_values_items",
-    "test_graze_with_data_refresh_iteration",
-    "test_graze_base_iteration_folder",
-    "test_graze_base_keys_values_items",
-}
-
-
-def pytest_collection_modifyitems(items):
-    if sys.platform == "win32":
-        for item in items:
-            if item.name in _FAILS_ON_WINDOWS:
-                item.add_marker(
-                    pytest.mark.xfail(
-                        reason="https://github.com/thorwhalen/graze/issues/46"
-                    )
-                )
-
 
 @pytest.fixture(autouse=True)
 def _offline_test_url(monkeypatch, tmp_path_factory):
