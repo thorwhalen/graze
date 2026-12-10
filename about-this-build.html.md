@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-10 04:46 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb"><code>7c70bed</code></a> on branch <code>master</code>, for **graze 0.1.58** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 04:48 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/5ef780e26e8ea1d47534443319affc8a49dd7a6c"><code>5ef780e</code></a> on branch <code>master</code>, for **graze 0.1.59** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb"><code>7c70bed80435663a28ea7ac9531aad1c1bbb01fb</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/graze/commit/5ef780e26e8ea1d47534443319affc8a49dd7a6c"><code>5ef780e26e8ea1d47534443319affc8a49dd7a6c</code></a> |
 | Branch              | <code>master</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/graze</code>                                                              |
-| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474316781">48474316781</a>     |
+| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474542879">48474542879</a>     |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>7c70bed80435663a28ea7ac9531aad1c1bbb01fb</code> (in the history of the built commit) |
+| Event commit | <code>5ef780e26e8ea1d47534443319affc8a49dd7a6c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/graze/0.1.58/">0.1.58</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/graze/0.1.59/">0.1.59</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 7c70bed80435663a28ea7ac9531aad1c1bbb01fb
+git checkout 5ef780e26e8ea1d47534443319affc8a49dd7a6c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

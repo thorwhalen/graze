@@ -1,4 +1,4 @@
-> built 2026-12-10 04:46 UTC from 7c70bed (master) · graze 0.1.58. Details: build_info.json
+> built 2026-12-10 04:48 UTC from 5ef780e (master) · graze 0.1.59. Details: build_info.json
 
 # index.html.md
 
@@ -1711,7 +1711,7 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### graze.guarded.guarded_fetch(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True)
+### graze.guarded.guarded_fetch(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True, untrusted=False)
 
 The body of `url` as bytes, fetched through the guard.
 
@@ -1722,7 +1722,7 @@ and headers.
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### graze.guarded.guarded_open(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True)
+### graze.guarded.guarded_open(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True, untrusted=False)
 
 Open `url` through the guard and return the response, body not yet read.
 
@@ -1735,6 +1735,10 @@ including reading the body; `max_bytes` caps the body.
 Redirects follow browser rules (303, and 301/302 after a POST, become a GET without
 a body). When a redirect leaves the original origin, only the caller headers in
 [`CROSS_ORIGIN_SAFE_HEADERS`](_autosummary/graze.guarded.html.md#graze.guarded.CROSS_ORIGIN_SAFE_HEADERS) go with it.
+
+Set `untrusted` when whoever supplied `url` will see the error: a host that does not
+resolve is then refused exactly as a forbidden one, so the answer does not tell which
+internal names exist.
 
 * **Return type:**
   [`GuardedResponse`](_autosummary/graze.guarded.html.md#graze.guarded.GuardedResponse)
@@ -1922,7 +1926,8 @@ Fetch the one file `url` points at (a share link or a plain URL).
     `streamed_size is not None`, not `data`) and `size` counts the bytes written.
     A failure part-way (a budget, the network, the sink’s own `OSError`) leaves the
     partial write in the sink: it is the caller’s to discard.
-  * **\*\*guarded_open_options** – Passed to [`graze.guarded.guarded_open()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_open).
+  * **\*\*guarded_open_options** – Passed to [`graze.guarded.guarded_open()`](_autosummary/graze.guarded.html.md#graze.guarded.guarded_open). `untrusted`
+    is `True` unless given: the messages are meant for whoever pasted the link.
 * **Return type:**
   [`FetchedMedia`](_autosummary/graze.media.html.md#graze.media.FetchedMedia)
 
@@ -2737,7 +2742,7 @@ Yield the successive translations of `arg` by `method` through a stack of wrappe
 
 # About this build
 
-This documentation was built on **2026-12-10 04:46 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb"><code>7c70bed</code></a> on branch <code>master</code>, for **graze 0.1.58** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 04:48 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/5ef780e26e8ea1d47534443319affc8a49dd7a6c"><code>5ef780e</code></a> on branch <code>master</code>, for **graze 0.1.59** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2746,7 +2751,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb"><code>7c70bed80435663a28ea7ac9531aad1c1bbb01fb</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/graze/commit/5ef780e26e8ea1d47534443319affc8a49dd7a6c"><code>5ef780e26e8ea1d47534443319affc8a49dd7a6c</code></a> |
 | Branch              | <code>master</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -2757,9 +2762,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/graze</code>                                                              |
-| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474316781">48474316781</a>     |
+| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474542879">48474542879</a>     |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>7c70bed80435663a28ea7ac9531aad1c1bbb01fb</code> (in the history of the built commit) |
+| Event commit | <code>5ef780e26e8ea1d47534443319affc8a49dd7a6c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2784,13 +2789,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/graze/0.1.58/">0.1.58</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/graze/0.1.59/">0.1.59</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 7c70bed80435663a28ea7ac9531aad1c1bbb01fb
+git checkout 5ef780e26e8ea1d47534443319affc8a49dd7a6c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

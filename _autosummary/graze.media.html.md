@@ -153,7 +153,8 @@ Fetch the one file `url` points at (a share link or a plain URL).
     `streamed_size is not None`, not `data`) and `size` counts the bytes written.
     A failure part-way (a budget, the network, the sink’s own `OSError`) leaves the
     partial write in the sink: it is the caller’s to discard.
-  * **\*\*guarded_open_options** – Passed to [`graze.guarded.guarded_open()`](graze.guarded.html.md#graze.guarded.guarded_open).
+  * **\*\*guarded_open_options** – Passed to [`graze.guarded.guarded_open()`](graze.guarded.html.md#graze.guarded.guarded_open). `untrusted`
+    is `True` unless given: the messages are meant for whoever pasted the link.
 * **Return type:**
   [`FetchedMedia`](#graze.media.FetchedMedia)
 

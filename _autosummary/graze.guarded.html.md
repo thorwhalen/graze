@@ -222,7 +222,7 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### graze.guarded.guarded_fetch(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True)
+### graze.guarded.guarded_fetch(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True, untrusted=False)
 
 The body of `url` as bytes, fetched through the guard.
 
@@ -233,7 +233,7 @@ and headers.
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### graze.guarded.guarded_open(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True)
+### graze.guarded.guarded_open(url, \*, method='GET', headers=None, body=None, allow_schemes=('https', 'http'), allow_ports=(443, 80), max_redirects=5, timeout=30.0, max_bytes=52428800, is_allowed_address=<function default_public_only>, resolver=<function system_resolver>, connector=<function \_default_connector>, ssl_context=None, raise_for_status=True, untrusted=False)
 
 Open `url` through the guard and return the response, body not yet read.
 
@@ -246,6 +246,10 @@ including reading the body; `max_bytes` caps the body.
 Redirects follow browser rules (303, and 301/302 after a POST, become a GET without
 a body). When a redirect leaves the original origin, only the caller headers in
 [`CROSS_ORIGIN_SAFE_HEADERS`](#graze.guarded.CROSS_ORIGIN_SAFE_HEADERS) go with it.
+
+Set `untrusted` when whoever supplied `url` will see the error: a host that does not
+resolve is then refused exactly as a forbidden one, so the answer does not tell which
+internal names exist.
 
 * **Return type:**
   [`GuardedResponse`](#graze.guarded.GuardedResponse)

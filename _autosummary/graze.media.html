@@ -454,7 +454,8 @@ a large file never sits in memory. <code class="docutils literal notranslate"><s
 <code class="docutils literal notranslate"><span class="pre">streamed_size</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">None</span></code>, not <code class="docutils literal notranslate"><span class="pre">data</span></code>) and <code class="docutils literal notranslate"><span class="pre">size</span></code> counts the bytes written.
 A failure part-way (a budget, the network, the sink’s own <code class="docutils literal notranslate"><span class="pre">OSError</span></code>) leaves the
 partial write in the sink: it is the caller’s to discard.</p></li>
-<li><p><strong>**guarded_open_options</strong> – Passed to <a class="reference internal" href="graze.guarded.html#graze.guarded.guarded_open" title="graze.guarded.guarded_open"><code class="xref py py-func docutils literal notranslate"><span class="pre">graze.guarded.guarded_open()</span></code></a>.</p></li>
+<li><p><strong>**guarded_open_options</strong> – Passed to <a class="reference internal" href="graze.guarded.html#graze.guarded.guarded_open" title="graze.guarded.guarded_open"><code class="xref py py-func docutils literal notranslate"><span class="pre">graze.guarded.guarded_open()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">untrusted</span></code>
+is <code class="docutils literal notranslate"><span class="pre">True</span></code> unless given: the messages are meant for whoever pasted the link.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -571,7 +572,7 @@ the segment cut short when it is long (some URLs carry the token there).</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=8c48d39d"></script>
+</div><script src="../_static/documentation_options.js?v=2508a7fb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
