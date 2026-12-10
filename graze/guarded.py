@@ -142,13 +142,21 @@ _DENIED_NETWORKS = (
 )
 
 
+#: A path segment longer than this may be a token, so it is cut to :data:`_KEPT_CHARS`.
+_SHOWN_SEGMENT_CHARS = 8
+_KEPT_CHARS = 4
+
+
 def redact_url(url: str) -> str:
-    """The URL with what can carry a secret removed: scheme, host and first path segment.
+    """The URL with what can carry a secret removed: scheme, host and first path segment,
+    the segment cut short when it is long (some URLs carry the token there).
 
     >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
     'https://www.dropbox.com/scl/…'
     >>> redact_url('https://bit.ly/SECRETTOKEN')
     'https://bit.ly/…'
+    >>> redact_url('https://api.telegram.org/bot123456:AAEhBP0av28/getFile')
+    'https://api.telegram.org/bot1…/…'
     >>> redact_url('http://[::1]/a/b')
     'http://[::1]/a/…'
     >>> redact_url('not a url')
@@ -164,6 +172,8 @@ def redact_url(url: str) -> str:
     first, more, _ = parts.path.lstrip("/").partition("/")
     # A lone segment ('https://bit.ly/TOKEN') is the secret itself: keep it only when
     # more path follows it ('/scl/fi/<id>/...').
+    if len(first) > _SHOWN_SEGMENT_CHARS:
+        first = f"{first[:_KEPT_CHARS]}…"
     return f"{parts.scheme}://{host}/{first + '/' if first and more else ''}…"
 
 
