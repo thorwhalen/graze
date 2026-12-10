@@ -404,3 +404,33 @@ def test_the_byte_budget_still_holds_when_streaming(base):
     with pytest.raises(FetchLimitExceeded):
         fetch_media(f"{base}/unsized", sink=sink, max_bytes=100_000, **LOCAL)
     assert 0 < len(sink.getvalue()) <= 100_000
+
+
+def _raises(error):
+    def resolver(host, port):
+        raise error
+
+    return resolver
+
+
+def test_a_pasted_internal_name_that_does_not_exist_reads_like_a_refused_one():
+    outcomes = set()
+    for resolver in (
+        _raises(OSError("no such host")),
+        _raises(TimeoutError("slow")),
+        lambda host, port: [],
+        lambda host, port: ["10.0.0.5"],
+    ):
+        with pytest.raises(FETCH_MEDIA_ERRORS) as caught:
+            fetch_media("http://intranet/a.mp3", resolver=resolver)
+        outcomes.add((type(caught.value), str(caught.value)))
+    assert outcomes == {
+        (UnsafeTarget, "refusing http://intranet/…: its address is not allowed")
+    }
+    # A caller that is the author of its own URL can still be told about a typo.
+    with pytest.raises(FETCH_MEDIA_ERRORS, match="cannot resolve host"):
+        fetch_media(
+            "http://intranet/a.mp3",
+            resolver=_raises(OSError("no such host")),
+            untrusted=False,
+        )
