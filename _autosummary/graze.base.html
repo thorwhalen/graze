@@ -274,7 +274,7 @@
 <td><p>Like <code class="docutils literal notranslate"><span class="pre">key_egress_print_downloading_message</span></code>, also showing the content size when the server reports it.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#graze.base.localpath_to_url" title="graze.base.localpath_to_url"><code class="xref py py-obj docutils literal notranslate"><span class="pre">localpath_to_url</span></code></a>(path)</p></td>
-<td><p></p></td>
+<td><p>The URL a cached relative path stands for, whichever separator the platform lists it with.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#graze.base.return_contents" title="graze.base.return_contents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">return_contents</span></code></a>(filepath, contents, url)</p></td>
 <td><p>Egress for <code class="docutils literal notranslate"><span class="pre">Graze</span></code>-like stores: return the <code class="docutils literal notranslate"><span class="pre">contents</span></code> (ignoring <code class="docutils literal notranslate"><span class="pre">filepath</span></code> and <code class="docutils literal notranslate"><span class="pre">url</span></code>).</p></td>
@@ -292,7 +292,7 @@
 <td><p>Get the file path for the url.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#graze.base.url_to_localpath" title="graze.base.url_to_localpath"><code class="xref py py-obj docutils literal notranslate"><span class="pre">url_to_localpath</span></code></a>(url)</p></td>
-<td><p></p></td>
+<td><p>The relative path <code class="docutils literal notranslate"><span class="pre">url</span></code> is cached under: <code class="docutils literal notranslate"><span class="pre">/</span></code>-separated on every platform (Windows accepts it), because it is made from a URL.</p></td>
 </tr>
 </tbody>
 </table>
@@ -611,7 +611,10 @@ If cached data is older, it will be re-downloaded. Cannot be used with refresh.<
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.base.localpath_to_url">
 <span class="sig-prename descclassname"><span class="pre">graze.base.</span></span><span class="sig-name descname"><span class="pre">localpath_to_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/base.html#localpath_to_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.base.localpath_to_url" title="Link to this definition">¶</a></dt>
-<dd><div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">localpath_to_url</span><span class="p">(</span><span class="s1">'http/www.example.com_f/subdir1_f/subdir2_f/file.txt'</span><span class="p">)</span>
+<dd><p>The URL a cached relative path stands for, whichever separator the platform lists it with.</p>
+<p>A folder without the <code class="docutils literal notranslate"><span class="pre">_f</span></code> suffix keeps its name: caches written on Windows before
+keys were <code class="docutils literal notranslate"><span class="pre">/</span></code>-separated have none (they are listed, but fetched again on request).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">localpath_to_url</span><span class="p">(</span><span class="s1">'http/www.example.com_f/subdir1_f/subdir2_f/file.txt'</span><span class="p">)</span>
 <span class="go">'http://www.example.com/subdir1/subdir2/file.txt'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">localpath_to_url</span><span class="p">(</span><span class="s1">'https://www.example.com_f/subdir1_f/subdir2_f/file.txt_f/'</span><span class="p">)</span>
 <span class="go">'https:/www.example.com/subdir1/subdir2/file.txt/'</span>
@@ -915,7 +918,9 @@ such a file if needed… or you can use the following for the best of both world
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.base.url_to_localpath">
 <span class="sig-prename descclassname"><span class="pre">graze.base.</span></span><span class="sig-name descname"><span class="pre">url_to_localpath</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/base.html#url_to_localpath"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.base.url_to_localpath" title="Link to this definition">¶</a></dt>
-<dd><div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">url_to_localpath</span><span class="p">(</span><span class="s1">'http://www.example.com/subdir1/subdir2/file.txt'</span><span class="p">)</span>
+<dd><p>The relative path <code class="docutils literal notranslate"><span class="pre">url</span></code> is cached under: <code class="docutils literal notranslate"><span class="pre">/</span></code>-separated on every platform
+(Windows accepts it), because it is made from a URL.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">url_to_localpath</span><span class="p">(</span><span class="s1">'http://www.example.com/subdir1/subdir2/file.txt'</span><span class="p">)</span>
 <span class="go">'http/www.example.com_f/subdir1_f/subdir2_f/file.txt'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">url_to_localpath</span><span class="p">(</span><span class="s1">'https://www.example.com/subdir1/subdir2/file.txt/'</span><span class="p">)</span>
 <span class="go">'https/www.example.com_f/subdir1_f/subdir2_f/file.txt'</span>
@@ -1035,7 +1040,7 @@ such a file if needed… or you can use the following for the best of both world
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=2508a7fb"></script>
+</div><script src="../_static/documentation_options.js?v=f1e4e900"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

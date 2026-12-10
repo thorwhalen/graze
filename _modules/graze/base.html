@@ -251,6 +251,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">Iterator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">MutableMapping</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">warnings</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">operator</span><span class="w"> </span><span class="kn">import</span> <span class="n">attrgetter</span>
@@ -305,13 +306,14 @@
 
 <span class="c1"># TODO: Make url-localpath conversion a plugin (with class or partials)</span>
 <span class="n">SUBDIR_SUFFIX</span> <span class="o">=</span> <span class="s2">"_f"</span>
-<span class="n">SUBDIR_SUFFIX_IDX</span> <span class="o">=</span> <span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">SUBDIR_SUFFIX</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="url_to_localpath">
 <a class="viewcode-back" href="../../_autosummary/graze.base.html#graze.base.url_to_localpath">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">url_to_localpath</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""</span>
+<span class="w">    </span><span class="sd">"""The relative path ``url`` is cached under: ``/``-separated on every platform</span>
+<span class="sd">    (Windows accepts it), because it is made from a URL.</span>
+
 <span class="sd">    &gt;&gt;&gt; url_to_localpath('http://www.example.com/subdir1/subdir2/file.txt')</span>
 <span class="sd">    'http/www.example.com_f/subdir1_f/subdir2_f/file.txt'</span>
 <span class="sd">    &gt;&gt;&gt; url_to_localpath('https://www.example.com/subdir1/subdir2/file.txt/')</span>
@@ -320,16 +322,20 @@
 <span class="sd">    'www.example.com/subdir1_f/subdir2_f/file.txt'</span>
 <span class="sd">    """</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">url</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"https://"</span><span class="p">,</span> <span class="s2">"https/"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"http://"</span><span class="p">,</span> <span class="s2">"http/"</span><span class="p">)</span>
-    <span class="n">path_subdirs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">psep</span><span class="p">)))</span>
+    <span class="n">path_subdirs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)))</span>
     <span class="n">path_subdirs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="o">+</span> <span class="n">SUBDIR_SUFFIX</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">path_subdirs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
-    <span class="k">return</span> <span class="n">pjoin</span><span class="p">(</span><span class="o">*</span><span class="n">path_subdirs</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="o">*</span><span class="n">path_subdirs</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="localpath_to_url">
 <a class="viewcode-back" href="../../_autosummary/graze.base.html#graze.base.localpath_to_url">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">localpath_to_url</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""</span>
+<span class="w">    </span><span class="sd">"""The URL a cached relative path stands for, whichever separator the platform lists it with.</span>
+
+<span class="sd">    A folder without the ``_f`` suffix keeps its name: caches written on Windows before</span>
+<span class="sd">    keys were ``/``-separated have none (they are listed, but fetched again on request).</span>
+
 <span class="sd">    &gt;&gt;&gt; localpath_to_url('http/www.example.com_f/subdir1_f/subdir2_f/file.txt')</span>
 <span class="sd">    'http://www.example.com/subdir1/subdir2/file.txt'</span>
 <span class="sd">    &gt;&gt;&gt; localpath_to_url('https://www.example.com_f/subdir1_f/subdir2_f/file.txt_f/')</span>
@@ -337,9 +343,11 @@
 <span class="sd">    &gt;&gt;&gt; localpath_to_url('www.example.com/subdir1_f/subdir2_f/file.txt')</span>
 <span class="sd">    'www.example.com/subdir1/subdir2/file.txt'</span>
 <span class="sd">    """</span>
-    <span class="n">path_subdirs</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">psep</span><span class="p">)</span>
-    <span class="n">path_subdirs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span><span class="p">[:</span><span class="n">SUBDIR_SUFFIX_IDX</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">path_subdirs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
-    <span class="n">url</span> <span class="o">=</span> <span class="n">pjoin</span><span class="p">(</span><span class="o">*</span><span class="n">path_subdirs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">psep</span> <span class="o">!=</span> <span class="s2">"/"</span><span class="p">:</span>  <span class="c1"># on POSIX a backslash is part of a name</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">psep</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">)</span>
+    <span class="n">path_subdirs</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="n">path_subdirs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="n">SUBDIR_SUFFIX</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">path_subdirs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
+    <span class="n">url</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="o">*</span><span class="n">path_subdirs</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">url</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"https/"</span><span class="p">,</span> <span class="s2">"https://"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"http/"</span><span class="p">,</span> <span class="s2">"http://"</span><span class="p">)</span></div>
 
 
@@ -1690,7 +1698,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=2508a7fb"></script>
+</div><script src="../../_static/documentation_options.js?v=f1e4e900"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

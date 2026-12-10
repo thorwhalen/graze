@@ -1,4 +1,4 @@
-> built 2026-12-10 04:48 UTC from 5ef780e (master) · graze 0.1.59. Details: build_info.json
+> built 2026-12-10 04:52 UTC from 5571b91 (master) · graze 0.1.60. Details: build_info.json
 
 # index.html.md
 
@@ -582,18 +582,18 @@ Base functionality
 
 ### Functions
 
-| `DFLT_URL_TO_CONTENT`(url[, response_func])                                                          |                                                                                                                |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`graze`](_autosummary/graze.base.html.md#graze.base.graze)(url[, cache, cache_key, source, ...])         | Get the contents of the url (persisting the results in a local file or cache, for next time you'll ask for it) |
-| [`key_egress_print_downloading_message`](_autosummary/graze.base.html.md#graze.base.key_egress_print_downloading_message)(url)           | Print a message saying `url` is being downloaded, and return `url` unchanged.                                  |
-| [`key_egress_print_downloading_message_with_size`](_autosummary/graze.base.html.md#graze.base.key_egress_print_downloading_message_with_size)(url) | Like `key_egress_print_downloading_message`, also showing the content size when the server reports it.         |
-| [`localpath_to_url`](_autosummary/graze.base.html.md#graze.base.localpath_to_url)(path)                              |                                                                                                                |
-| [`return_contents`](_autosummary/graze.base.html.md#graze.base.return_contents)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `contents` (ignoring `filepath` and `url`).                         |
-| [`return_filepath`](_autosummary/graze.base.html.md#graze.base.return_filepath)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `filepath` (ignoring `contents` and `url`).                         |
-| [`selenium_url_to_contents`](_autosummary/graze.base.html.md#graze.base.selenium_url_to_contents)(url[, ...])                | Function to get contents from a url, using selenium.                                                           |
-| [`url_to_file_download`](_autosummary/graze.base.html.md#graze.base.url_to_file_download)(url[, filepath, ...])          | Helper to make a url-to-file download functions (using partial).                                               |
-| [`url_to_filepath`](_autosummary/graze.base.html.md#graze.base.url_to_filepath)(url[, rootdir, download])           | Get the file path for the url.                                                                                 |
-| [`url_to_localpath`](_autosummary/graze.base.html.md#graze.base.url_to_localpath)(url)                               |                                                                                                                |
+| `DFLT_URL_TO_CONTENT`(url[, response_func])                                                          |                                                                                                                               |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`graze`](_autosummary/graze.base.html.md#graze.base.graze)(url[, cache, cache_key, source, ...])         | Get the contents of the url (persisting the results in a local file or cache, for next time you'll ask for it)                |
+| [`key_egress_print_downloading_message`](_autosummary/graze.base.html.md#graze.base.key_egress_print_downloading_message)(url)           | Print a message saying `url` is being downloaded, and return `url` unchanged.                                                 |
+| [`key_egress_print_downloading_message_with_size`](_autosummary/graze.base.html.md#graze.base.key_egress_print_downloading_message_with_size)(url) | Like `key_egress_print_downloading_message`, also showing the content size when the server reports it.                        |
+| [`localpath_to_url`](_autosummary/graze.base.html.md#graze.base.localpath_to_url)(path)                              | The URL a cached relative path stands for, whichever separator the platform lists it with.                                    |
+| [`return_contents`](_autosummary/graze.base.html.md#graze.base.return_contents)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `contents` (ignoring `filepath` and `url`).                                        |
+| [`return_filepath`](_autosummary/graze.base.html.md#graze.base.return_filepath)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `filepath` (ignoring `contents` and `url`).                                        |
+| [`selenium_url_to_contents`](_autosummary/graze.base.html.md#graze.base.selenium_url_to_contents)(url[, ...])                | Function to get contents from a url, using selenium.                                                                          |
+| [`url_to_file_download`](_autosummary/graze.base.html.md#graze.base.url_to_file_download)(url[, filepath, ...])          | Helper to make a url-to-file download functions (using partial).                                                              |
+| [`url_to_filepath`](_autosummary/graze.base.html.md#graze.base.url_to_filepath)(url[, rootdir, download])           | Get the file path for the url.                                                                                                |
+| [`url_to_localpath`](_autosummary/graze.base.html.md#graze.base.url_to_localpath)(url)                               | The relative path `url` is cached under: `/`-separated on every platform (Windows accepts it), because it is made from a URL. |
 
 ### Classes
 
@@ -840,6 +840,11 @@ Like `key_egress_print_downloading_message`, also showing the content size when 
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### graze.base.localpath_to_url(path)
+
+The URL a cached relative path stands for, whichever separator the platform lists it with.
+
+A folder without the `_f` suffix keeps its name: caches written on Windows before
+keys were `/`-separated have none (they are listed, but fetched again on request).
 
 ```pycon
 >>> localpath_to_url('http/www.example.com_f/subdir1_f/subdir2_f/file.txt')
@@ -1124,6 +1129,9 @@ If you want to download the file whether it’s there or not, use:
 ```
 
 ### graze.base.url_to_localpath(url)
+
+The relative path `url` is cached under: `/`-separated on every platform
+(Windows accepts it), because it is made from a URL.
 
 ```pycon
 >>> url_to_localpath('http://www.example.com/subdir1/subdir2/file.txt')
@@ -2742,7 +2750,7 @@ Yield the successive translations of `arg` by `method` through a stack of wrappe
 
 # About this build
 
-This documentation was built on **2026-12-10 04:48 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/5ef780e26e8ea1d47534443319affc8a49dd7a6c"><code>5ef780e</code></a> on branch <code>master</code>, for **graze 0.1.59** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 04:52 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/5571b9169388968e4ed21a2a651f3ef05150629d"><code>5571b91</code></a> on branch <code>master</code>, for **graze 0.1.60** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2751,7 +2759,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/graze/commit/5ef780e26e8ea1d47534443319affc8a49dd7a6c"><code>5ef780e26e8ea1d47534443319affc8a49dd7a6c</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/graze/commit/5571b9169388968e4ed21a2a651f3ef05150629d"><code>5571b9169388968e4ed21a2a651f3ef05150629d</code></a> |
 | Branch              | <code>master</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -2762,9 +2770,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/graze</code>                                                              |
-| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474542879">48474542879</a>     |
+| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474999021">48474999021</a>     |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>5ef780e26e8ea1d47534443319affc8a49dd7a6c</code> (in the history of the built commit) |
+| Event commit | <code>5571b9169388968e4ed21a2a651f3ef05150629d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2789,13 +2797,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/graze/0.1.59/">0.1.59</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/graze/0.1.60/">0.1.60</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 5ef780e26e8ea1d47534443319affc8a49dd7a6c
+git checkout 5571b9169388968e4ed21a2a651f3ef05150629d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

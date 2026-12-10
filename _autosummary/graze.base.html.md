@@ -4,18 +4,18 @@ Base functionality
 
 ### Functions
 
-| `DFLT_URL_TO_CONTENT`(url[, response_func])                                                          |                                                                                                                |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`graze`](#graze.base.graze)(url[, cache, cache_key, source, ...])         | Get the contents of the url (persisting the results in a local file or cache, for next time you'll ask for it) |
-| [`key_egress_print_downloading_message`](#graze.base.key_egress_print_downloading_message)(url)           | Print a message saying `url` is being downloaded, and return `url` unchanged.                                  |
-| [`key_egress_print_downloading_message_with_size`](#graze.base.key_egress_print_downloading_message_with_size)(url) | Like `key_egress_print_downloading_message`, also showing the content size when the server reports it.         |
-| [`localpath_to_url`](#graze.base.localpath_to_url)(path)                              |                                                                                                                |
-| [`return_contents`](#graze.base.return_contents)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `contents` (ignoring `filepath` and `url`).                         |
-| [`return_filepath`](#graze.base.return_filepath)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `filepath` (ignoring `contents` and `url`).                         |
-| [`selenium_url_to_contents`](#graze.base.selenium_url_to_contents)(url[, ...])                | Function to get contents from a url, using selenium.                                                           |
-| [`url_to_file_download`](#graze.base.url_to_file_download)(url[, filepath, ...])          | Helper to make a url-to-file download functions (using partial).                                               |
-| [`url_to_filepath`](#graze.base.url_to_filepath)(url[, rootdir, download])           | Get the file path for the url.                                                                                 |
-| [`url_to_localpath`](#graze.base.url_to_localpath)(url)                               |                                                                                                                |
+| `DFLT_URL_TO_CONTENT`(url[, response_func])                                                          |                                                                                                                               |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`graze`](#graze.base.graze)(url[, cache, cache_key, source, ...])         | Get the contents of the url (persisting the results in a local file or cache, for next time you'll ask for it)                |
+| [`key_egress_print_downloading_message`](#graze.base.key_egress_print_downloading_message)(url)           | Print a message saying `url` is being downloaded, and return `url` unchanged.                                                 |
+| [`key_egress_print_downloading_message_with_size`](#graze.base.key_egress_print_downloading_message_with_size)(url) | Like `key_egress_print_downloading_message`, also showing the content size when the server reports it.                        |
+| [`localpath_to_url`](#graze.base.localpath_to_url)(path)                              | The URL a cached relative path stands for, whichever separator the platform lists it with.                                    |
+| [`return_contents`](#graze.base.return_contents)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `contents` (ignoring `filepath` and `url`).                                        |
+| [`return_filepath`](#graze.base.return_filepath)(filepath, contents, url)            | Egress for `Graze`-like stores: return the `filepath` (ignoring `contents` and `url`).                                        |
+| [`selenium_url_to_contents`](#graze.base.selenium_url_to_contents)(url[, ...])                | Function to get contents from a url, using selenium.                                                                          |
+| [`url_to_file_download`](#graze.base.url_to_file_download)(url[, filepath, ...])          | Helper to make a url-to-file download functions (using partial).                                                              |
+| [`url_to_filepath`](#graze.base.url_to_filepath)(url[, rootdir, download])           | Get the file path for the url.                                                                                                |
+| [`url_to_localpath`](#graze.base.url_to_localpath)(url)                               | The relative path `url` is cached under: `/`-separated on every platform (Windows accepts it), because it is made from a URL. |
 
 ### Classes
 
@@ -262,6 +262,11 @@ Like `key_egress_print_downloading_message`, also showing the content size when 
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### graze.base.localpath_to_url(path)
+
+The URL a cached relative path stands for, whichever separator the platform lists it with.
+
+A folder without the `_f` suffix keeps its name: caches written on Windows before
+keys were `/`-separated have none (they are listed, but fetched again on request).
 
 ```pycon
 >>> localpath_to_url('http/www.example.com_f/subdir1_f/subdir2_f/file.txt')
@@ -546,6 +551,9 @@ If you want to download the file whether it’s there or not, use:
 ```
 
 ### graze.base.url_to_localpath(url)
+
+The relative path `url` is cached under: `/`-separated on every platform
+(Windows accepts it), because it is made from a URL.
 
 ```pycon
 >>> url_to_localpath('http://www.example.com/subdir1/subdir2/file.txt')
