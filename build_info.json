@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T13:44:32Z",
+  "built_at": "2026-12-10T04:46:31Z",
   "package": {
     "name": "graze",
-    "version": "0.1.57",
+    "version": "0.1.58",
     "display_name": "graze",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "578b9e4b0d2d7bd4f9677fc0a295bad8320f027b",
-    "short_commit": "578b9e4",
+    "commit": "7c70bed80435663a28ea7ac9531aad1c1bbb01fb",
+    "short_commit": "7c70bed",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/graze",
-    "commit_url": "https://github.com/thorwhalen/graze/commit/578b9e4b0d2d7bd4f9677fc0a295bad8320f027b",
+    "commit_url": "https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/graze",
-    "sha": "578b9e4b0d2d7bd4f9677fc0a295bad8320f027b",
+    "sha": "7c70bed80435663a28ea7ac9531aad1c1bbb01fb",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "48073140514",
-    "run_url": "https://github.com/thorwhalen/graze/actions/runs/48073140514",
+    "run_id": "48474316781",
+    "run_url": "https://github.com/thorwhalen/graze/actions/runs/48474316781",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.1.58",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout 578b9e4b0d2d7bd4f9677fc0a295bad8320f027b\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout 7c70bed80435663a28ea7ac9531aad1c1bbb01fb\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.57) is behind the latest release on PyPI (0.1.58): `pip install graze` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

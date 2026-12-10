@@ -321,7 +321,7 @@ use the same seams.</p>
 <td><p>Fetch the one file <code class="docutils literal notranslate"><span class="pre">url</span></code> points at (a share link or a plain URL).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#graze.media.redact_url" title="graze.media.redact_url"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redact_url</span></code></a>(url)</p></td>
-<td><p>The URL with what can carry a secret removed: scheme, host and first path segment.</p></td>
+<td><p>The URL with what can carry a secret removed: scheme, host and first path segment, the segment cut short when it is long (some URLs carry the token there).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#graze.media.clean_filename" title="graze.media.clean_filename"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clean_filename</span></code></a>(name)</p></td>
 <td><p>A file name safe to keep and show: no path, no control or format characters, bounded.</p></td>
@@ -470,11 +470,14 @@ in any case.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.media.redact_url">
 <span class="sig-prename descclassname"><span class="pre">graze.media.</span></span><span class="sig-name descname"><span class="pre">redact_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/guarded.html#redact_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.media.redact_url" title="Link to this definition">¶</a></dt>
-<dd><p>The URL with what can carry a secret removed: scheme, host and first path segment.</p>
+<dd><p>The URL with what can carry a secret removed: scheme, host and first path segment,
+the segment cut short when it is long (some URLs carry the token there).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">redact_url</span><span class="p">(</span><span class="s1">'https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&amp;dl=0'</span><span class="p">)</span>
 <span class="go">'https://www.dropbox.com/scl/…'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">redact_url</span><span class="p">(</span><span class="s1">'https://bit.ly/SECRETTOKEN'</span><span class="p">)</span>
 <span class="go">'https://bit.ly/…'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">redact_url</span><span class="p">(</span><span class="s1">'https://api.telegram.org/bot123456:AAEhBP0av28/getFile'</span><span class="p">)</span>
+<span class="go">'https://api.telegram.org/bot1…/…'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">redact_url</span><span class="p">(</span><span class="s1">'http://[::1]/a/b'</span><span class="p">)</span>
 <span class="go">'http://[::1]/a/…'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">redact_url</span><span class="p">(</span><span class="s1">'not a url'</span><span class="p">)</span>
@@ -568,7 +571,7 @@ in any case.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=2e3f22da"></script>
+</div><script src="../_static/documentation_options.js?v=8c48d39d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

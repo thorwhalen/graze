@@ -390,15 +390,23 @@
 <span class="p">)</span>
 
 
+<span class="c1">#: A path segment longer than this may be a token, so it is cut to :data:`_KEPT_CHARS`.</span>
+<span class="n">_SHOWN_SEGMENT_CHARS</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">_KEPT_CHARS</span> <span class="o">=</span> <span class="mi">4</span>
+
+
 <div class="viewcode-block" id="redact_url">
 <a class="viewcode-back" href="../../_autosummary/graze.media.html#graze.guarded.redact_url">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The URL with what can carry a secret removed: scheme, host and first path segment.</span>
+<span class="w">    </span><span class="sd">"""The URL with what can carry a secret removed: scheme, host and first path segment,</span>
+<span class="sd">    the segment cut short when it is long (some URLs carry the token there).</span>
 
 <span class="sd">    &gt;&gt;&gt; redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&amp;dl=0')</span>
 <span class="sd">    'https://www.dropbox.com/scl/…'</span>
 <span class="sd">    &gt;&gt;&gt; redact_url('https://bit.ly/SECRETTOKEN')</span>
 <span class="sd">    'https://bit.ly/…'</span>
+<span class="sd">    &gt;&gt;&gt; redact_url('https://api.telegram.org/bot123456:AAEhBP0av28/getFile')</span>
+<span class="sd">    'https://api.telegram.org/bot1…/…'</span>
 <span class="sd">    &gt;&gt;&gt; redact_url('http://[::1]/a/b')</span>
 <span class="sd">    'http://[::1]/a/…'</span>
 <span class="sd">    &gt;&gt;&gt; redact_url('not a url')</span>
@@ -414,6 +422,8 @@
     <span class="n">first</span><span class="p">,</span> <span class="n">more</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">parts</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
     <span class="c1"># A lone segment ('https://bit.ly/TOKEN') is the secret itself: keep it only when</span>
     <span class="c1"># more path follows it ('/scl/fi/&lt;id&gt;/...').</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">_SHOWN_SEGMENT_CHARS</span><span class="p">:</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">first</span><span class="p">[:</span><span class="n">_KEPT_CHARS</span><span class="p">]</span><span class="si">}</span><span class="s2">…"</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">first</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">'/'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="n">more</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">…"</span></div>
 
 
@@ -1259,7 +1269,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=2e3f22da"></script>
+</div><script src="../../_static/documentation_options.js?v=8c48d39d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

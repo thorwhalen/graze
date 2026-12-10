@@ -57,10 +57,10 @@ use the same seams.
 
 ### Functions
 
-| [`fetch_media`](#graze.media.fetch_media)(url, \*[, expect_kind, refuse, ...])   | Fetch the one file `url` points at (a share link or a plain URL).                     |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`redact_url`](#graze.media.redact_url)(url)                                    | The URL with what can carry a secret removed: scheme, host and first path segment.    |
-| [`clean_filename`](#graze.media.clean_filename)(name)                               | A file name safe to keep and show: no path, no control or format characters, bounded. |
+| [`fetch_media`](#graze.media.fetch_media)(url, \*[, expect_kind, refuse, ...])   | Fetch the one file `url` points at (a share link or a plain URL).                                                                                           |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`redact_url`](#graze.media.redact_url)(url)                                    | The URL with what can carry a secret removed: scheme, host and first path segment, the segment cut short when it is long (some URLs carry the token there). |
+| [`clean_filename`](#graze.media.clean_filename)(name)                               | A file name safe to keep and show: no path, no control or format characters, bounded.                                                                       |
 
 ### Classes
 
@@ -165,13 +165,16 @@ Raises one of [`FETCH_MEDIA_ERRORS`](#graze.media.FETCH_MEDIA_ERRORS).
 
 ### graze.media.redact_url(url)
 
-The URL with what can carry a secret removed: scheme, host and first path segment.
+The URL with what can carry a secret removed: scheme, host and first path segment,
+the segment cut short when it is long (some URLs carry the token there).
 
 ```pycon
 >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
 'https://www.dropbox.com/scl/…'
 >>> redact_url('https://bit.ly/SECRETTOKEN')
 'https://bit.ly/…'
+>>> redact_url('https://api.telegram.org/bot123456:AAEhBP0av28/getFile')
+'https://api.telegram.org/bot1…/…'
 >>> redact_url('http://[::1]/a/b')
 'http://[::1]/a/…'
 >>> redact_url('not a url')

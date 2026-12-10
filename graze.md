@@ -1,4 +1,4 @@
-> built 2026-12-08 13:44 UTC from 578b9e4 (master) · graze 0.1.57. Details: build_info.json
+> built 2026-12-10 04:46 UTC from 7c70bed (master) · graze 0.1.58. Details: build_info.json
 
 # index.html.md
 
@@ -1826,10 +1826,10 @@ use the same seams.
 
 ### Functions
 
-| [`fetch_media`](_autosummary/graze.media.html.md#graze.media.fetch_media)(url, \*[, expect_kind, refuse, ...])   | Fetch the one file `url` points at (a share link or a plain URL).                     |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`redact_url`](_autosummary/graze.media.html.md#graze.media.redact_url)(url)                                    | The URL with what can carry a secret removed: scheme, host and first path segment.    |
-| [`clean_filename`](_autosummary/graze.media.html.md#graze.media.clean_filename)(name)                               | A file name safe to keep and show: no path, no control or format characters, bounded. |
+| [`fetch_media`](_autosummary/graze.media.html.md#graze.media.fetch_media)(url, \*[, expect_kind, refuse, ...])   | Fetch the one file `url` points at (a share link or a plain URL).                                                                                           |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`redact_url`](_autosummary/graze.media.html.md#graze.media.redact_url)(url)                                    | The URL with what can carry a secret removed: scheme, host and first path segment, the segment cut short when it is long (some URLs carry the token there). |
+| [`clean_filename`](_autosummary/graze.media.html.md#graze.media.clean_filename)(name)                               | A file name safe to keep and show: no path, no control or format characters, bounded.                                                                       |
 
 ### Classes
 
@@ -1934,13 +1934,16 @@ Raises one of [`FETCH_MEDIA_ERRORS`](_autosummary/graze.media.html.md#graze.medi
 
 ### graze.media.redact_url(url)
 
-The URL with what can carry a secret removed: scheme, host and first path segment.
+The URL with what can carry a secret removed: scheme, host and first path segment,
+the segment cut short when it is long (some URLs carry the token there).
 
 ```pycon
 >>> redact_url('https://www.dropbox.com/scl/fi/a1b2/clip.mp4?rlkey=SECRET&dl=0')
 'https://www.dropbox.com/scl/…'
 >>> redact_url('https://bit.ly/SECRETTOKEN')
 'https://bit.ly/…'
+>>> redact_url('https://api.telegram.org/bot123456:AAEhBP0av28/getFile')
+'https://api.telegram.org/bot1…/…'
 >>> redact_url('http://[::1]/a/b')
 'http://[::1]/a/…'
 >>> redact_url('not a url')
@@ -2734,18 +2737,16 @@ Yield the successive translations of `arg` by `method` through a stack of wrappe
 
 # About this build
 
-This documentation was built on **2026-12-08 13:44 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/578b9e4b0d2d7bd4f9677fc0a295bad8320f027b"><code>578b9e4</code></a> on branch <code>master</code>, for **graze 0.1.57** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 04:46 UTC** from commit <a href="https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb"><code>7c70bed</code></a> on branch <code>master</code>, for **graze 0.1.58** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.57) is behind the latest release on PyPI (0.1.58): `pip install graze` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/graze/commit/578b9e4b0d2d7bd4f9677fc0a295bad8320f027b"><code>578b9e4b0d2d7bd4f9677fc0a295bad8320f027b</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/graze/commit/7c70bed80435663a28ea7ac9531aad1c1bbb01fb"><code>7c70bed80435663a28ea7ac9531aad1c1bbb01fb</code></a> |
 | Branch              | <code>master</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -2756,9 +2757,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/graze</code>                                                              |
-| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48073140514">48073140514</a>     |
+| Run          | <a href="https://github.com/thorwhalen/graze/actions/runs/48474316781">48474316781</a>     |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>578b9e4b0d2d7bd4f9677fc0a295bad8320f027b</code> (in the history of the built commit) |
+| Event commit | <code>7c70bed80435663a28ea7ac9531aad1c1bbb01fb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2783,13 +2784,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/graze/0.1.58/">0.1.58</a>, newer than the documented version (0.1.57).
+Latest release: <a href="https://pypi.org/project/graze/0.1.58/">0.1.58</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 578b9e4b0d2d7bd4f9677fc0a295bad8320f027b
+git checkout 7c70bed80435663a28ea7ac9531aad1c1bbb01fb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
