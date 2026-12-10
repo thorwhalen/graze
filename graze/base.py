@@ -3,6 +3,7 @@
 from typing import Optional, Union, Any, Protocol, Iterator
 from collections.abc import Callable, MutableMapping
 import os
+import posixpath
 import time
 from warnings import warn
 from operator import attrgetter
@@ -54,11 +55,12 @@ DFLT_GRAZE_DIR = os.path.join(
 
 # TODO: Make url-localpath conversion a plugin (with class or partials)
 SUBDIR_SUFFIX = "_f"
-SUBDIR_SUFFIX_IDX = -len(SUBDIR_SUFFIX)
 
 
 def url_to_localpath(url: str) -> str:
-    """
+    """The relative path ``url`` is cached under: ``/``-separated on every platform
+    (Windows accepts it), because it is made from a URL.
+
     >>> url_to_localpath('http://www.example.com/subdir1/subdir2/file.txt')
     'http/www.example.com_f/subdir1_f/subdir2_f/file.txt'
     >>> url_to_localpath('https://www.example.com/subdir1/subdir2/file.txt/')
@@ -67,13 +69,17 @@ def url_to_localpath(url: str) -> str:
     'www.example.com/subdir1_f/subdir2_f/file.txt'
     """
     path = url.replace("https://", "https/").replace("http://", "http/")
-    path_subdirs = list(filter(None, path.split(psep)))
+    path_subdirs = list(filter(None, path.split("/")))
     path_subdirs[1:-1] = [x + SUBDIR_SUFFIX for x in path_subdirs[1:-1]]
-    return pjoin(*path_subdirs)
+    return posixpath.join(*path_subdirs)
 
 
 def localpath_to_url(path: str) -> str:
-    """
+    """The URL a cached relative path stands for, whichever separator the platform lists it with.
+
+    A folder without the ``_f`` suffix keeps its name: caches written on Windows before
+    keys were ``/``-separated have none (they are listed, but fetched again on request).
+
     >>> localpath_to_url('http/www.example.com_f/subdir1_f/subdir2_f/file.txt')
     'http://www.example.com/subdir1/subdir2/file.txt'
     >>> localpath_to_url('https://www.example.com_f/subdir1_f/subdir2_f/file.txt_f/')
@@ -81,9 +87,11 @@ def localpath_to_url(path: str) -> str:
     >>> localpath_to_url('www.example.com/subdir1_f/subdir2_f/file.txt')
     'www.example.com/subdir1/subdir2/file.txt'
     """
-    path_subdirs = path.split(psep)
-    path_subdirs[1:-1] = [x[:SUBDIR_SUFFIX_IDX] for x in path_subdirs[1:-1]]
-    url = pjoin(*path_subdirs)
+    if psep != "/":  # on POSIX a backslash is part of a name
+        path = path.replace(psep, "/")
+    path_subdirs = path.split("/")
+    path_subdirs[1:-1] = [x.removesuffix(SUBDIR_SUFFIX) for x in path_subdirs[1:-1]]
+    url = posixpath.join(*path_subdirs)
     return url.replace("https/", "https://").replace("http/", "http://")
 
 
