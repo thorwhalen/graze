@@ -300,15 +300,16 @@ def _resolve_and_check(
 ) -> list[IPAddress]:
     """Resolve ``host`` once and return its addresses, all of which passed the policy.
 
-    On a redirect hop (``redirected``) a name that does not resolve is refused exactly
+    On a redirect hop (``redirected``) a name that does not resolve, or whose lookup runs
+    out of time, is refused exactly
     as a name that resolves to a forbidden address is (same class, same wording): the
     redirect target is chosen by the remote server, and a surface that echoes the class
     or the message would otherwise tell internal names from absent ones. Only the class
     and the message are meant to be shown: ``address`` (set for a forbidden address) is
     for the operator. The first URL keeps ``FetchFailed`` for a name that does not
     resolve, because it is the caller's own input and a typo is worth naming: a surface
-    that fetches URLs typed by untrusted users must collapse ``FetchFailed`` and
-    ``UnsafeTarget`` itself.
+    that fetches URLs typed by untrusted users passes ``untrusted=True``, which treats the
+    first hop as a redirect hop here.
 
     One disallowed address refuses the whole host: a name answering both a public and
     a private address is exactly what a rebinding attack looks like.
@@ -319,6 +320,8 @@ def _resolve_and_check(
         try:
             raw_addresses = _resolve_within(resolver, host, port, deadline=deadline)
         except TimeoutError as e:
+            if redirected:
+                raise _not_allowed(url) from None
             raise FetchLimitExceeded(
                 f"resolving {host!r} of {redact_url(url)} ran over the time budget",
                 url=url,
@@ -756,6 +759,7 @@ def guarded_open(
     connector: Connector = _default_connector,
     ssl_context: Optional[ssl.SSLContext] = None,
     raise_for_status: bool = True,
+    untrusted: bool = False,
 ) -> GuardedResponse:
     """Open ``url`` through the guard and return the response, body not yet read.
 
@@ -768,6 +772,10 @@ def guarded_open(
     Redirects follow browser rules (303, and 301/302 after a POST, become a GET without
     a body). When a redirect leaves the original origin, only the caller headers in
     :data:`CROSS_ORIGIN_SAFE_HEADERS` go with it.
+
+    Set ``untrusted`` when whoever supplied ``url`` will see the error: a host that does not
+    resolve is then refused exactly as a forbidden one, so the answer does not tell which
+    internal names exist.
     """
     _check_timeout(timeout)
     if max_redirects < 0:
@@ -790,6 +798,7 @@ def guarded_open(
             connector=connector,
             ssl_context=ssl_context,
             raise_for_status=raise_for_status,
+            untrusted=untrusted,
             watchdog=watchdog,
         )
     except BaseException:
@@ -812,6 +821,7 @@ def _open_following_redirects(
     connector,
     ssl_context,
     raise_for_status,
+    untrusted,
     watchdog: _Watchdog,
 ) -> GuardedResponse:
     original = _check_url(url, allow_schemes=allow_schemes, allow_ports=allow_ports)
@@ -830,7 +840,7 @@ def _open_following_redirects(
             is_allowed_address=is_allowed_address,
             resolver=resolver,
             deadline=watchdog.deadline,
-            redirected=hop > 0,
+            redirected=untrusted or hop > 0,
         )
         if watchdog.remaining() <= 0:
             raise out_of_time()

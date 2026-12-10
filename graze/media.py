@@ -281,7 +281,8 @@ def fetch_media(
             ``streamed_size is not None``, not ``data``) and ``size`` counts the bytes written.
             A failure part-way (a budget, the network, the sink's own ``OSError``) leaves the
             partial write in the sink: it is the caller's to discard.
-        **guarded_open_options: Passed to :func:`graze.guarded.guarded_open`.
+        **guarded_open_options: Passed to :func:`graze.guarded.guarded_open`. ``untrusted``
+            is ``True`` unless given: the messages are meant for whoever pasted the link.
 
     An HTML page and an empty body are always refused when ``expect_kind`` is given (that is
     :func:`graze.content_kind.assert_content_kind`'s rule); ``refuse`` adds families refused
@@ -292,6 +293,7 @@ def fetch_media(
     if isinstance(refuse, str):
         raise TypeError(f"refuse takes families, not a string: refuse=({refuse!r},)")
     refuse = frozenset(refuse)
+    guarded_open_options.setdefault("untrusted", True)
     try:
         resolved = resolve_share_url(url.strip(), resolvers=resolvers)
     except ShareLinkResolutionError:
