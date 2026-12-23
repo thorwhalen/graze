@@ -27,8 +27,10 @@ one that buffers.
 Two deliberate design choices, both of which trade a missed catch for never refusing
 something genuine:
 
-- **Unknown is permissive.** An unrecognised payload passes. An exotic-but-legitimate
-  codec must not be refused merely because this table has not heard of it.
+- **Unknown is permissive by default.** An unrecognised payload passes. An
+  exotic-but-legitimate codec must not be refused merely because this table has not heard
+  of it. A caller handing the bytes to something that *interprets* unknown formats (a
+  media demuxer opens playlists that name other files) passes ``strict=True`` instead.
 - **Audio and video are not distinguished.** Magic bytes identify a *container*, and
   ISO-BMFF, Matroska and Ogg all carry audio-only and video streams alike — an audio-only
   ``.mp4`` opens with an ``ftyp`` a table cannot tell from a video's. Deciding needs the
@@ -41,12 +43,13 @@ This module is dependency-free and network-free, like :mod:`graze.share_links`.
 
 from __future__ import annotations
 
-from typing import Iterable, Iterator, Optional
+from typing import Iterable, Iterator, Optional, Union
 
 __all__ = [
     "ContentKindMismatch",
     "SNIFF_BYTES",
     "sniff_content_family",
+    "is_markup",
     "assert_content_kind",
     "kind_checked",
 ]
@@ -72,7 +75,7 @@ class ContentKindMismatch(ValueError):
         message: str = "",
         *,
         family: Optional[str] = None,
-        expect_kind: Optional[str] = None,
+        expect_kind: Union[str, tuple[str, ...], None] = None,
     ) -> None:
         super().__init__(message)
         self.family = family
@@ -269,6 +272,25 @@ def sniff_content_family(head: bytes) -> Optional[str]:
     return _classify_text(head.decode("utf-8", errors="replace"))
 
 
+def is_markup(head: bytes) -> bool:
+    """True iff the payload is text that opens with a tag (SVG, HTML, any XML).
+
+    Tells a text-based image from a binary one: both are family ``'image'``, but an SVG
+    can reference other files.
+
+    >>> is_markup(b'<svg xmlns="http://www.w3.org/2000/svg">')
+    True
+    >>> is_markup(b'\\x89PNG\\r\\n\\x1a\\n')
+    False
+    """
+    codec = "utf-8"
+    for bom, bom_codec in _TEXT_BOMS:
+        if head.startswith(bom):
+            head, codec = head[len(bom) :], bom_codec
+            break
+    return head.decode(codec, errors="replace").lstrip().startswith("<")
+
+
 def _looks_like_bmp(head: bytes) -> bool:
     """True iff ``head`` is a BMP, checked past the 2-byte ``BM`` magic.
 
@@ -375,7 +397,12 @@ def _root_tag_name(text: str) -> Optional[str]:
 
 
 def assert_content_kind(
-    head: bytes, *, expect_kind: str, url: Optional[str] = None
+    head: bytes,
+    *,
+    expect_kind: Union[str, Iterable[str]],
+    url: Optional[str] = None,
+    strict: bool = False,
+    allow_markup: Optional[bool] = None,
 ) -> None:
     """Raise :class:`ContentKindMismatch` unless ``head`` looks like ``expect_kind``.
 
@@ -389,13 +416,17 @@ def assert_content_kind(
     - a recognised media family that **disagrees** with ``expect_kind`` is refused — the
       assertion is against what was asked for, not merely against "not a web page";
     - **except audio against video**, allowed both ways (see the module docstring);
-    - an **unrecognised** payload passes.
+    - an **unrecognised** payload passes, unless ``strict``.
 
     Args:
         head: The leading bytes of the payload (see :data:`SNIFF_BYTES`).
-        expect_kind: The declared kind — typically image/video/audio/json.
+        expect_kind: The declared kind — typically image/video/audio/json — or several,
+            any one of which will do.
         url: Included in the message when given, so an operator can tell *which* fetch was
             refused without correlating logs.
+        strict: Refuse what is not recognised (an empty payload included).
+        allow_markup: Accept a text-based image (SVG) as an ``image``. Defaults to
+            ``not strict``.
 
     >>> assert_content_kind(b'\\x89PNG\\r\\n\\x1a\\n', expect_kind='image')  # passes
     >>> assert_content_kind(b'\\x00\\x00\\x00\\x18ftypisom', expect_kind='audio')  # ambiguous, passes
@@ -403,18 +434,48 @@ def assert_content_kind(
     Traceback (most recent call last):
         ...
     graze.content_kind.ContentKindMismatch: expected video bytes, got an archive...
+
+    >>> assert_content_kind(b'#EXTM3U', expect_kind=('image', 'video'), strict=True)
+    Traceback (most recent call last):
+        ...
+    graze.content_kind.ContentKindMismatch: expected image or video bytes, got unrecognised bytes...
     """
+    kinds = (expect_kind,) if isinstance(expect_kind, str) else tuple(expect_kind)
+    if not kinds:
+        raise ValueError("expect_kind must name at least one kind")
+    if not isinstance(expect_kind, str):
+        expect_kind = kinds
+    wanted = " or ".join(kinds)
+    if allow_markup is None:
+        allow_markup = not strict
+
     family = sniff_content_family(head)
-    if family is None or family == expect_kind:
-        return
-    if family in _CONTAINER_AMBIGUOUS and expect_kind in _CONTAINER_AMBIGUOUS:
-        return
     where = f" from {url}" if url else ""
+    if family is None:
+        if not strict:
+            return
+        raise ContentKindMismatch(
+            f"expected {wanted} bytes{where}, got unrecognised bytes — a strict check "
+            f"refuses what it cannot name.",
+            expect_kind=expect_kind,
+        )
+    accepted = family in kinds or (
+        family in _CONTAINER_AMBIGUOUS and not _CONTAINER_AMBIGUOUS.isdisjoint(kinds)
+    )
+    if accepted:
+        if allow_markup or family != "image" or not is_markup(head):
+            return
+        raise ContentKindMismatch(
+            f"expected {wanted} bytes{where}, got a text-based image (SVG), which can "
+            f"reference other files. Pass allow_markup=True to accept it.",
+            family=family,
+            expect_kind=expect_kind,
+        )
     if family == "html":
         raise ContentKindMismatch(
-            f"expected {expect_kind} bytes{where}, got an HTML page. The server answered "
+            f"expected {wanted} bytes{where}, got an HTML page. The server answered "
             f"with a web page (an error, login or preview page) rather than the media "
-            f"itself — refusing to store it as a {expect_kind}. The usual cause is a "
+            f"itself — refusing to store it as {wanted}. The usual cause is a "
             f"share link that is not public: set it to anyone-with-the-link, or use a "
             f"direct-download URL.",
             family=family,
@@ -422,14 +483,14 @@ def assert_content_kind(
         )
     if family == "archive":
         raise ContentKindMismatch(
-            f"expected {expect_kind} bytes{where}, got an archive (ZIP/gzip). A folder "
+            f"expected {wanted} bytes{where}, got an archive (ZIP/gzip). A folder "
             f"share link downloads as a single archive of many files — expand it into one "
             f"asset per member, or share the individual file instead.",
             family=family,
             expect_kind=expect_kind,
         )
     raise ContentKindMismatch(
-        f"expected {expect_kind} bytes{where}, got {family} — refusing to store it under "
+        f"expected {wanted} bytes{where}, got {family} — refusing to store it under "
         f"the wrong kind.",
         family=family,
         expect_kind=expect_kind,
@@ -437,9 +498,16 @@ def assert_content_kind(
 
 
 def kind_checked(
-    chunks: Iterable[bytes], *, expect_kind: str, url: Optional[str] = None
+    chunks: Iterable[bytes],
+    *,
+    expect_kind: Union[str, Iterable[str]],
+    url: Optional[str] = None,
+    strict: bool = False,
+    allow_markup: Optional[bool] = None,
 ) -> Iterator[bytes]:
     """Wrap a byte stream so its head is asserted **before any chunk escapes**.
+
+    The keyword arguments are :func:`assert_content_kind`'s.
 
     Buffers until it holds at least :data:`SNIFF_BYTES`, runs :func:`assert_content_kind`,
     and only then starts yielding. Checking before yielding — rather than after the stream
@@ -472,7 +540,13 @@ def kind_checked(
         head += chunk
         if len(head) >= SNIFF_BYTES:
             break
-    assert_content_kind(bytes(head), expect_kind=expect_kind, url=url)
+    assert_content_kind(
+        bytes(head),
+        expect_kind=expect_kind,
+        url=url,
+        strict=strict,
+        allow_markup=allow_markup,
+    )
     if head:
         yield bytes(head)
     yield from stream

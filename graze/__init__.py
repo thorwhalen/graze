@@ -30,6 +30,7 @@ from graze.content_kind import (
     ContentKindMismatch,
     SNIFF_BYTES,
     sniff_content_family,
+    is_markup,
     assert_content_kind,
     kind_checked,
 )

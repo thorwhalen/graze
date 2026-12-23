@@ -10,6 +10,7 @@ from graze.content_kind import (
     SNIFF_BYTES,
     ContentKindMismatch,
     assert_content_kind,
+    is_markup,
     kind_checked,
     sniff_content_family,
 )
@@ -271,3 +272,51 @@ def test_content_kind_mismatch_exposes_the_sniffed_family_and_expected_kind():
             assert_content_kind(head, expect_kind="audio", url="https://x/y")
         assert (caught.value.family, caught.value.expect_kind) == (family, "audio")
     assert ContentKindMismatch("plain").family is None
+
+
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg">'
+VISUAL = ("image", "video")
+
+
+@pytest.mark.parametrize("head", [PNG, JPEG, MP4, WEBM, M4A])
+def test_strict_accepts_any_of_the_families(head):
+    assert b"".join(kind_checked([head], expect_kind=VISUAL, strict=True)) == head
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        b"",
+        b"#EXTM3U\n#EXTINF:1,\n/some/file\n",
+        b"ffconcat version 1.0\nfile /some/file\n",
+        b"plain text",
+        b'{"a": 1}',
+        ZIP,
+        GOOGLE_SIGNIN_HEAD,
+        SVG,
+        b"\xef\xbb\xbf  " + SVG,
+        b"\xff\xfe" + SVG.decode().encode("utf-16-le"),
+        b'<?xml version="1.0"?><!-- c -->' + SVG,
+    ],
+)
+def test_strict_refuses(head):
+    with pytest.raises(ContentKindMismatch) as error:
+        list(kind_checked([head], expect_kind=VISUAL, strict=True))
+    assert error.value.expect_kind == VISUAL
+
+
+def test_markup_images_are_told_apart():
+    assert sniff_content_family(SVG) == "image" and is_markup(SVG)
+    assert not is_markup(PNG)
+    assert_content_kind(SVG, expect_kind="image")  # the permissive default stays
+    assert_content_kind(SVG, expect_kind="image", strict=True, allow_markup=True)
+    with pytest.raises(ContentKindMismatch):
+        assert_content_kind(SVG, expect_kind="image", allow_markup=False)
+
+
+def test_several_families_without_strict_still_pass_unknown():
+    assert_content_kind(b"plain text", expect_kind=VISUAL)
+    with pytest.raises(ContentKindMismatch, match="image or video"):
+        assert_content_kind(ZIP, expect_kind=iter(VISUAL))
+    with pytest.raises(ValueError):
+        assert_content_kind(PNG, expect_kind=())
