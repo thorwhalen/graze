@@ -6,12 +6,20 @@ from functools import partial
 import os
 import urllib
 import re
+from html.parser import HTMLParser
 from io import BytesIO
+from urllib.parse import urlencode
 
+from graze.content_kind import (
+    SNIFF_BYTES,
+    ContentKindMismatch,
+    sniff_content_family,
+)
 from graze.guarded import redact_url
 from graze.share_links import (
     ShareLinkResolutionError,
     direct_download_url,
+    is_host_page,
     resolve_share_url,
 )
 
@@ -270,11 +278,26 @@ def _first_bytes(src, n_bytes=None):
         return src.read(n_bytes)
 
 
-def chks_of_url_contents(url, *, chk_size=DFLT_CHK_SIZE, user_agent=DFLT_USER_AGENT):
-    """Yield chunks of a url's contents."""
+def chks_of_url_contents(
+    url,
+    *,
+    chk_size=DFLT_CHK_SIZE,
+    user_agent=DFLT_USER_AGENT,
+    check_response: Callable | None = None,
+):
+    """Yield chunks of a url's contents.
+
+    `check_response(response, head)` is called with the first bytes before any is
+    yielded: it raises to refuse the response.
+    """
     req = urllib.request.Request(url)
     req.add_header("user-agent", user_agent)
     with urllib.request.urlopen(req) as response:
+        if check_response is not None:
+            head = response.read(SNIFF_BYTES)
+            check_response(response, head)
+            if head:
+                yield head
         while True:
             chk = response.read(chk_size)
             if len(chk) > 0:
@@ -284,14 +307,27 @@ def chks_of_url_contents(url, *, chk_size=DFLT_CHK_SIZE, user_agent=DFLT_USER_AG
 
 
 def download_url_contents(
-    url, file=None, *, chk_size=DFLT_CHK_SIZE, user_agent=DFLT_USER_AGENT
+    url,
+    file=None,
+    *,
+    chk_size=DFLT_CHK_SIZE,
+    user_agent=DFLT_USER_AGENT,
+    check_response: Callable | None = None,
 ):
     """
     Download url contents into a `file` object, or return bytes if `file` is None.
+
+    Nothing is written, and no file is made, before the first bytes are there and
+    `check_response` (see `chks_of_url_contents`) has let them pass.
     """
+    chks = chks_of_url_contents(
+        url, chk_size=chk_size, user_agent=user_agent, check_response=check_response
+    )
+    first_chk = next(chks, b"")
 
     def iter_content_and_copy_to(file) -> None:
-        for chk in chks_of_url_contents(url, chk_size=chk_size, user_agent=user_agent):
+        file.write(first_chk)
+        for chk in chks:
             file.write(chk)
 
     if file is None:
@@ -346,6 +382,42 @@ def is_share_url_of(provider: str) -> Callable[[str], bool]:
     return _is_provider_url
 
 
+MAX_HOST_PAGE_BYTES = 1_000_000
+
+
+class _HostPage(ContentKindMismatch):
+    """A share host answered with its own `page` (bytes) instead of the shared file."""
+
+    def __init__(self, message: str = "", *, page: bytes = b"") -> None:
+        super().__init__(message, family="html")
+        self.page = page
+
+
+def _refuse_host_page_of(url: str) -> Callable:
+    """Make a `check_response` that refuses the web pages of the host of share link `url`.
+
+    Such a page (sign in, deleted, over quota) comes with status 200, so without this it
+    would be stored as if it were the file. A shared file that is itself a web page comes
+    as an attachment, and passes.
+    """
+    resolved = resolve_share_url(url)
+
+    def check_response(response, head: bytes) -> None:
+        if not is_host_page(resolved, response.headers):
+            return
+        headers = {k.lower(): v for k, v in response.headers.items()}
+        declared = headers.get("content-type", "").strip().lower()
+        if declared.startswith("text/html") or sniff_content_family(head) == "html":
+            raise _HostPage(
+                f"That {resolved.provider} link ({redact_url(url)}) answered with its "
+                "own page, not the file: it is probably not shared publicly, deleted, "
+                "or over its download quota.",
+                page=head + response.read(MAX_HOST_PAGE_BYTES),
+            )
+
+    return check_response
+
+
 def download_from_share_link(
     url: str, file=None, *, chk_size=DFLT_CHK_SIZE, user_agent=DFLT_USER_AGENT
 ):
@@ -354,7 +426,8 @@ def download_from_share_link(
     Raises `ShareLinkResolutionError` (a `ValueError`) when the link cannot be
     resolved without a provider API -- deliberately, in preference to fetching the
     share URL itself and silently storing an HTML preview page as if it were the
-    asset.
+    asset. For the same reason, raises `ContentKindMismatch` (also a `ValueError`) when
+    the host answers with a page of its own instead of the file.
 
     Note that what comes back may be an *archive*: a Dropbox folder link downloads
     as a single ZIP holding every member. Check
@@ -362,7 +435,11 @@ def download_from_share_link(
     `dol.FilesOfZip`) rather than treating those bytes as one asset.
     """
     return download_url_contents(
-        direct_download_url(url), file, chk_size=chk_size, user_agent=user_agent
+        direct_download_url(url),
+        file,
+        chk_size=chk_size,
+        user_agent=user_agent,
+        check_response=_refuse_host_page_of(url),
     )
 
 
@@ -434,25 +511,73 @@ def download_from_google_drive(
     can be downloaded. A *folder* url, or a Google Workspace document (docs, sheets,
     slides, forms), raises `ShareLinkResolutionError` -- see
     `google_drive_download_url`.
+
+    For a file too large for its virus scan, Drive answers with a page asking to confirm.
+    With `skip_virus_scan_confirmation_page=True` (what `graze` uses) the confirmation is
+    followed, and any other page of Drive's (sign in, over quota) raises
+    `ContentKindMismatch`. By default you get whatever Drive answers, page included.
     """
     _download_kwargs = dict(chk_size=chk_size, user_agent=user_agent)
     download_url = google_drive_download_url(url)
-    src = download_url_contents(download_url, file, **_download_kwargs)
-    if skip_virus_scan_confirmation_page:
-        html_prefix = b"<!DOCTYPE html>"
-        first_bytes = _first_bytes(src, len(html_prefix))
-        if first_bytes == html_prefix:
-            html_content = src.decode("utf-8")
-            url_with_token = url_with_virus_scan_confirmation_token(
-                download_url, html_content
-            )
-            src = download_url_contents(url_with_token, file, **_download_kwargs)
+    if not skip_virus_scan_confirmation_page:
+        return download_url_contents(download_url, file, **_download_kwargs)
 
-    return src
+    _download_kwargs["check_response"] = _refuse_host_page_of(url)
+    try:
+        return download_url_contents(download_url, file, **_download_kwargs)
+    except _HostPage as refusal:
+        page_html = refusal.page.decode("utf-8", "replace")
+        try:
+            confirmed_url = url_with_virus_scan_confirmation_token(
+                download_url, page_html
+            )
+        except ValueError:  # not the confirmation page
+            raise refusal from None
+    return download_url_contents(confirmed_url, file, **_download_kwargs)
+
+
+class _DownloadForm(HTMLParser):
+    """The `action` and the input `fields` of the "Download anyway" form of Drive's page."""
+
+    def __init__(self, page_html: str) -> None:
+        super().__init__()
+        self.action, self.fields, self._inside = "", {}, False
+        self.feed(page_html)
+
+    def handle_starttag(self, tag, attrs) -> None:
+        """Read the form, and the inputs in it."""
+        attrs = dict(attrs)
+        if tag == "form" and attrs.get("id") == "download-form":
+            self.action, self._inside = attrs.get("action") or "", True
+        elif tag == "input" and self._inside and attrs.get("name"):
+            self.fields[attrs["name"]] = attrs.get("value") or ""
+
+    def handle_endtag(self, tag) -> None:
+        """Stop at the end of the form."""
+        if tag == "form":
+            self._inside = False
+
+
+def _url_of_confirmation_form(page_html: str) -> str | None:
+    """Where the "Download anyway" form of Drive's page leads; None if not to Drive."""
+    form = _DownloadForm(page_html)
+    url = f"{form.action}?{urlencode(form.fields)}"
+    if not url.startswith("https://"):
+        return None
+    resolved = resolve_share_url(url)
+    is_download = resolved.download_endpoint and resolved.direct_url == url
+    return url if is_download and resolved.provider == "google_drive" else None
 
 
 def url_with_virus_scan_confirmation_token(url, page_html):
-    """``url`` with the ``confirm`` token found in Google Drive's virus-scan ``page_html`` appended."""
+    """The url that confirms the download ``page_html`` (Google Drive's virus-scan page) asks about.
+
+    It is where the page's form leads, or ``url`` with the page's ``confirm`` token appended.
+    """
+    confirmed_url = _url_of_confirmation_form(page_html)
+    if confirmed_url is not None:
+        return confirmed_url
+
     # Use regular expressions to find the confirmation token
     confirm_token_match = re.search(r"confirm=([0-9A-Za-z_\-]+)&", page_html)
     if not confirm_token_match:
@@ -484,7 +609,9 @@ is_onedrive_url = is_share_url_of("onedrive")
 # store a login page as if it were the asset.
 special_url_routes = {
     is_dropbox_url: download_from_share_link,
-    is_google_drive_url: download_from_google_drive,
+    is_google_drive_url: partial(
+        download_from_google_drive, skip_virus_scan_confirmation_page=True
+    ),
     is_onedrive_url: download_from_share_link,
 }
 
