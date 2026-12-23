@@ -109,6 +109,17 @@ def test_max_age_with_exceptions_over_a_store_that_maps_its_keys(tmp_path, sourc
     assert graze(URL, cache, **kwargs) == b"2"
 
 
+def test_max_age_in_a_store_with_a_relative_folder(tmp_path, source, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "relative").mkdir()
+    store = LocalGrazed("relative")
+    kwargs = dict(cache_key=lambda url: url, source=source, max_age=AN_HOUR)
+    for n, cache in enumerate([store, store, graze_cache(store, exceptions={})]):
+        assert graze(URL, cache, **kwargs) == str(n + 1).encode()
+        assert os.path.isfile(graze(URL, cache, return_key=True, **kwargs))
+        _make_older(tmp_path, 2 * AN_HOUR)
+
+
 class _Down:
     def __getitem__(self, url):
         raise ConnectionError(url)

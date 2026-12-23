@@ -283,9 +283,11 @@ def _filepath_in_cache(
     rootdir = getattr(cache, "rootdir", None)
     if rootdir is None:
         return None
-    # A store that maps its keys knows where it puts this one
+    # A store that maps its keys knows where it puts this one: a path in its rootdir
     filepath = inner_most_key(cache, cache_key)
-    if isinstance(filepath, str) and os.path.isabs(filepath):
+    if isinstance(filepath, str) and (
+        os.path.isabs(filepath) or filepath.startswith(str(rootdir))
+    ):
         return filepath
     return os.path.join(rootdir, cache_key)
 
