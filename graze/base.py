@@ -280,15 +280,14 @@ def _filepath_in_cache(
         return os.path.expanduser(cache_key)
     if isinstance(cache, str):
         return os.path.join(os.path.expanduser(cache), cache_key)
-    if cache is None:
+    rootdir = getattr(cache, "rootdir", None)
+    if rootdir is None:
         return None
-    filepath = inner_most_key(
-        cache, cache_key
-    )  # where a store that maps its keys puts it
+    # A store that maps its keys knows where it puts this one
+    filepath = inner_most_key(cache, cache_key)
     if isinstance(filepath, str) and os.path.isabs(filepath):
         return filepath
-    rootdir = getattr(cache, "rootdir", None)
-    return None if rootdir is None else os.path.join(rootdir, cache_key)
+    return os.path.join(rootdir, cache_key)
 
 
 def _is_older_than(
@@ -1094,7 +1093,10 @@ class GrazeWithDataRefresh(Graze):
                 if self.return_filepaths:
                     return filepath
                 else:
-                    return _cache_get(self.cache, cache_key, False)
+                    contents = _cache_get(self.cache, cache_key, False)
+                    if contents is None:  # there, but it could not be read
+                        raise
+                    return contents
 
         # Get data normally (from cache or download)
         return super().__getitem__(url)

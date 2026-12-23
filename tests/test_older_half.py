@@ -13,6 +13,7 @@ from dol import Files, wrap_kvs
 
 from graze import ContentKindMismatch, Graze, GrazeWithDataRefresh, graze
 from graze.base import Internet, LocalGrazed, url_to_file_download
+from graze.graze_exceptional import graze_cache
 
 URL = "https://example.org/data.csv"
 AN_HOUR = 3600
@@ -61,32 +62,89 @@ def test_max_age_reads_the_age_in_the_cache_it_is_given(tmp_path, source, kind):
     assert graze(URL, **kwargs) == b"2"
 
 
-def test_max_age_reads_the_file_a_store_maps_the_key_to(tmp_path, source, monkeypatch):
+def _with_bin(store):
+    return wrap_kvs(
+        store, key_encoder=lambda k: k + ".bin", key_decoder=lambda k: k[:-4]
+    )
+
+
+@pytest.mark.parametrize("name", ["data.csv", "data.csv.bin"])
+def test_max_age_reads_the_file_a_store_maps_the_key_to(
+    tmp_path, source, monkeypatch, name
+):
     """Not another file of that name, in the store's folder or in the current one."""
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "data.csv").write_bytes(b"unrelated")
+    (tmp_path / "store").mkdir()
+    for folder in (tmp_path, tmp_path / "store"):
+        (folder / name).write_bytes(b"unrelated")
     _make_older(tmp_path, 2 * AN_HOUR)
-    codecs = dict(key_encoder=lambda k: k + ".bin", key_decoder=lambda k: k[:-4])
-    for store in (wrap_kvs(Files(str(tmp_path)), **codecs), wrap_kvs({}, **codecs)):
-        kwargs = dict(cache_key="data.csv", source=source, max_age=AN_HOUR)
+    monkeypatch.chdir(tmp_path)
+    kwargs = dict(cache_key="data.csv", source=source, max_age=AN_HOUR)
+    stores = [_with_bin({})]
+    if name == "data.csv":
+        stores.append(_with_bin(Files(str(tmp_path / "store"))))
+    for store in stores:
         assert graze(URL, store, **kwargs) == graze(URL, store, **kwargs)
 
 
-def test_a_stale_copy_is_returned_when_the_source_is_down(tmp_path, source):
+def test_a_store_without_files_has_no_path(tmp_path, source):
+    """Even if its keys look like one."""
+    (tmp_path / "data.csv").write_bytes(b"unrelated")
+    _make_older(tmp_path, 2 * AN_HOUR)
+    store = wrap_kvs(
+        {},
+        key_encoder=lambda k: str(tmp_path / k),
+        key_decoder=lambda k: os.path.basename(k),
+    )
+    kwargs = dict(cache_key="data.csv", source=source, max_age=AN_HOUR)
+    assert graze(URL, store, **kwargs) == graze(URL, store, **kwargs)
+    assert graze(URL, store, return_key=True, **kwargs) == "data.csv"
+
+
+def test_max_age_with_exceptions_over_a_store_that_maps_its_keys(tmp_path, source):
+    store = LocalGrazed(str(tmp_path))
+    cache = graze_cache(store, exceptions={"https://example.org/other": __file__})
+    kwargs = dict(cache_key=lambda url: url, source=source, max_age=AN_HOUR)
+    assert graze(URL, cache, **kwargs) == graze(URL, cache, **kwargs) == b"1"
+    _make_older(tmp_path, 2 * AN_HOUR)
+    assert graze(URL, cache, **kwargs) == b"2"
+
+
+class _Down:
+    def __getitem__(self, url):
+        raise ConnectionError(url)
+
+
+def test_a_stale_copy_is_returned_when_the_source_is_down(tmp_path):
+    store = LocalGrazed(str(tmp_path))
+    store[URL] = b"stale"
+    _make_older(tmp_path, 2 * AN_HOUR)
+    g = GrazeWithDataRefresh(
+        str(tmp_path), _Down(), time_to_live=AN_HOUR, on_error="ignore"
+    )
+    assert g[URL] == b"stale"
+    # through the store: what it makes of the bytes, not the bytes of the file
+    g.cache = wrap_kvs(store, obj_of_data=bytes.upper)
+    g.url_to_cache_key = lambda url: url
+    assert g[URL] == b"STALE"
+
+
+def test_a_stale_copy_that_cannot_be_read_is_an_error(tmp_path):
     store = LocalGrazed(str(tmp_path))
     store[URL] = b"stale"
     _make_older(tmp_path, 2 * AN_HOUR)
 
-    class Down:
-        def __getitem__(self, url):
-            raise ConnectionError(url)
+    class Unreadable(dict):
+        rootdir = str(tmp_path)
 
-    for cache in (str(tmp_path), store):
-        g = GrazeWithDataRefresh(str(tmp_path), Down(), time_to_live=AN_HOUR)
-        g.cache = cache
-        if cache is store:
-            g.url_to_cache_key = lambda url: url
-        assert g[URL] == b"stale"
+        def __contains__(self, key):
+            return True
+
+    g = GrazeWithDataRefresh(
+        str(tmp_path), _Down(), time_to_live=AN_HOUR, on_error="ignore"
+    )
+    g.cache = Unreadable()
+    with pytest.raises(ConnectionError):
+        g[URL]
 
 
 def test_max_age_never_expires_what_has_no_age(source):
@@ -270,6 +328,7 @@ def test_a_page_after_the_confirmation_is_refused(web, tmp_path):
         b"https://example.org/download",
         b"http://drive.usercontent.google.com/download",
         b"/download",
+        b"https://dl.dropboxusercontent.com/scl/fi/abc/data.csv",
         b"https://drive.google.com/file/d/1Ab/view",  # a page of Drive's, not a download
     ],
 )

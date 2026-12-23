@@ -146,11 +146,17 @@ def _wrap_with_exceptions(
         def __init__(self, cache, exceptions) -> None:
             self._cache = cache
             self._getter = _make_exception_getter(exceptions, cache.__getitem__)
+            self.store = (
+                cache  # for dol.inner_most_key: the keys are those of the cache
+            )
             # Preserve important attributes from the wrapped cache
             if hasattr(cache, "_rootdir"):
                 self._rootdir = cache._rootdir
             if hasattr(cache, "rootdir"):
                 self.rootdir = cache.rootdir
+
+        def _id_of_key(self, key):
+            return key
 
         def __getitem__(self, key):
             return self._getter(key)
