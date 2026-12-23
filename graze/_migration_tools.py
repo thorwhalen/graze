@@ -17,8 +17,8 @@ from graze.base import (
 
 @add_ipython_key_completions
 @wrap_kvs(
-    key_decoder=lambda _id: _id.replace("https/", "https://").replace(
-        "http/", "http://"
+    key_decoder=lambda _id: (
+        _id.replace(psep, "/").replace("https/", "https://").replace("http/", "http://")
     ),
     key_encoder=lambda k: k.replace("https://", "https/").replace("http://", "http/"),
 )
@@ -41,6 +41,7 @@ class _KeyMapVersion02:
         )
         # remove the /CONTENT_FILENAME part
         path = path[: _KeyMapVersion02.CONTENT_FILENAME_INDEX]
+        path = path.replace(psep, "/")
         return path.replace("https/", "https://").replace("http/", "http://")
 
 
@@ -72,9 +73,15 @@ def is_a_version_3_graze_folder(rootdir):
 
 def _get_old_grazer(src_root=DFLT_GRAZE_DIR, old_grazer=None):
     if old_grazer is None:
-        if all(path.endswith("grazed") for path in Files(src_root)):
+        is_version_2 = {path.endswith(psep + "grazed") for path in Files(src_root)}
+        if False not in is_version_2:
             return LocalGrazedVersion02
         elif not is_a_version_3_graze_folder(src_root):
+            if True in is_version_2:
+                raise RuntimeError(
+                    f"Some files of this folder are named 'grazed' (version 2) and some "
+                    f"are not: move those that do not belong, or give old_grazer: {src_root}"
+                )
             return LocalGrazedVersion01
         else:
             raise RuntimeError(
@@ -82,43 +89,69 @@ def _get_old_grazer(src_root=DFLT_GRAZE_DIR, old_grazer=None):
                 f"url_to_filepath: {src_root}"
             )
 
-    if isinstance(old_grazer, int):
-        if old_grazer == 1:
-            return LocalGrazedVersion01
-        elif old_grazer == 2:
-            return LocalGrazedVersion02
-        else:
-            raise ValueError(f"{old_grazer=}")
+    grazers = {1: LocalGrazedVersion01, 2: LocalGrazedVersion02}
+    if old_grazer not in grazers:
+        raise ValueError(
+            f"old_grazer is one of {list(grazers)} or None: {old_grazer!r}"
+        )
+    return grazers[old_grazer]
+
+
+def _names_not_taken(rootdir, taken) -> list:
+    """The files, links and unreadable folders under ``rootdir`` that are not in ``taken``.
+
+    Relative paths, the hidden ones included. A link to a folder counts as taken when
+    its files are.
+    """
+    unreadable = []
+    names = {
+        os.path.join(folder, name)
+        for folder, subfolders, files in os.walk(
+            rootdir, onerror=lambda e: unreadable.append(e.filename)
+        )
+        for name in (*files, *subfolders)
+        if name in files or os.path.islink(os.path.join(folder, name))
+    }
+    names = {os.path.relpath(path, rootdir) for path in (*names, *unreadable)}
+    taken = set(taken)
+    parents = {k[:i] for k in taken for i, c in enumerate(k) if c == psep}
+    return sorted(names - taken - parents)
 
 
 def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
-    src = LocalFiles(src_root)
+    if not src_root:
+        raise ValueError("src_root is empty: name the folder to migrate")
+    src_root = os.path.realpath(os.path.expanduser(src_root))
+    if not os.path.isdir(src_root):
+        raise NotADirectoryError(src_root)
     old_grazer = _get_old_grazer(src_root, old_grazer)
-
+    list(old_grazer(src_root))  # a key of another version raises here, not halfway
     bak_root = src_root + "_bak"
-    bak = LocalFiles(bak_root)
+    if os.path.lexists(bak_root):
+        raise FileExistsError(f"{bak_root} is in the way: move an earlier backup first")
 
-    print(f"backing up files from {src_root} to {bak_root}")
-    bak.update(src)
-    # for k, v in src.items():
-    #     try:
-    #         bak[k] = v
-    #     except Exception as e:
-    #         print(f'{k}: {e}')
+    print(f"moving {src_root} to {bak_root}")
+    os.rename(src_root, bak_root)  # whole: nothing is copied, so nothing is missed
+    try:
+        os.mkdir(src_root)
+        not_taken = _names_not_taken(bak_root, LocalFiles(bak_root))
+        print(
+            f"Copy backup files of {bak_root} to {src_root} using current url2path mapping"
+        )
+        LocalGrazed(src_root).update(old_grazer(bak_root))
+    except BaseException:
+        print(
+            f"The migration stopped. Every file is in {bak_root}: to go back, remove "
+            f"{src_root} and rename {bak_root} to {src_root}"
+        )
+        raise
 
-    print(f"deleting and recreating original source directory: {src_root}")
-    import shutil
-
-    shutil.rmtree(src_root)
-    os.mkdir(src_root)
-
-    print(
-        f"Copy backup files of {bak_root} to {src_root} using current url2path mapping"
-    )
-    new_grazed = LocalGrazed(src_root)
-    old_grazed = old_grazer(bak_root)
-    new_grazed.update(old_grazed)
-
+    if not_taken:
+        print(
+            f"{len(not_taken)} files are in the backup only (hidden, links, unreadable):"
+        )
+        for name in not_taken:
+            print(ascii(name))
     print(
         f"Done -- check if things work, and if they do, delete the backup folder: "
         f"{bak_root}"
