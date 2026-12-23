@@ -462,8 +462,8 @@ direct_download_url("https://drive.google.com/drive/folders/1AbCdEf")
 # folder needs the Drive API (files.list with q="'1AbCdEf' in parents") and a credential.
 ```
 
-**A page of the host's is never taken for the file.** When Dropbox or Drive answers with
-a web page of its own (sign in, deleted, over quota), `graze` raises
+**A page of the host's is not taken for the file.** When Dropbox or Drive answers the link
+of a file or a folder with a web page of its own (sign in, deleted, over quota), `graze` raises
 `ContentKindMismatch` instead of caching the page. Drive's "can't scan this file for
 viruses" page, which large files get, is followed to the file.
 

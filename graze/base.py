@@ -280,9 +280,15 @@ def _filepath_in_cache(
         return os.path.expanduser(cache_key)
     if isinstance(cache, str):
         return os.path.join(os.path.expanduser(cache), cache_key)
-    if hasattr(cache, "rootdir"):  # a MutableMapping of files, like dol.Files
-        return os.path.join(cache.rootdir, cache_key)
-    return None
+    if cache is None:
+        return None
+    filepath = inner_most_key(
+        cache, cache_key
+    )  # where a store that maps its keys puts it
+    if isinstance(filepath, str) and os.path.isabs(filepath):
+        return filepath
+    rootdir = getattr(cache, "rootdir", None)
+    return None if rootdir is None else os.path.join(rootdir, cache_key)
 
 
 def _is_older_than(
@@ -297,9 +303,7 @@ def _is_older_than(
     is a mapping without files (a dict).
     """
     filepath = _filepath_in_cache(cache, cache_key, is_explicit_filepath)
-    if isinstance(cache, MutableMapping) and not os.path.exists(filepath or ""):
-        filepath = inner_most_key(cache, cache_key)  # a store that maps its keys
-    if not isinstance(filepath, str) or not os.path.exists(filepath):
+    if filepath is None or not os.path.exists(filepath):
         return False
     return time.time() - os.stat(filepath).st_mtime > max_age
 
@@ -1086,12 +1090,11 @@ class GrazeWithDataRefresh(Graze):
                         warn(f"There was an error getting {url}: {e}")
 
                 # For 'ignore' and after warning, return stale data directly
-                # Read the file directly without triggering download
+                # Read the cache directly without triggering download
                 if self.return_filepaths:
                     return filepath
                 else:
-                    with open(filepath, "rb") as f:
-                        return f.read()
+                    return _cache_get(self.cache, cache_key, False)
 
         # Get data normally (from cache or download)
         return super().__getitem__(url)
@@ -1228,7 +1231,11 @@ def graze(
         source = _CallableWrapper(source)
 
     where = (cache, resolved_cache_key, is_explicit_filepath)
-    key_to_return = _filepath_in_cache(*where) or resolved_cache_key
+
+    def to_return(contents):
+        if not return_key:
+            return contents
+        return _filepath_in_cache(*where) or resolved_cache_key
 
     # Determine if we should refresh
     if max_age is not None:
@@ -1242,7 +1249,7 @@ def graze(
     ):
         contents = _cache_get(cache, resolved_cache_key, is_explicit_filepath)
         if contents is not None:
-            return key_to_return if return_key else contents
+            return to_return(contents)
 
     # Download fresh content
     contents = source[_url_to_download(url, key_ingress)]
@@ -1250,7 +1257,7 @@ def graze(
     # Cache the contents
     _cache_set(cache, resolved_cache_key, contents, is_explicit_filepath)
 
-    return key_to_return if return_key else contents
+    return to_return(contents)
 
 
 graze.key_ingress_print_downloading_message = key_egress_print_downloading_message

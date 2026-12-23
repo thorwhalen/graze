@@ -3,10 +3,10 @@
 from typing import Union
 from collections.abc import Callable
 from functools import partial
-import html
 import os
 import urllib
 import re
+from html.parser import HTMLParser
 from io import BytesIO
 from urllib.parse import urlencode
 
@@ -294,7 +294,7 @@ def chks_of_url_contents(
     req.add_header("user-agent", user_agent)
     with urllib.request.urlopen(req) as response:
         if check_response is not None:
-            head = response.read(max(chk_size, SNIFF_BYTES))
+            head = response.read(SNIFF_BYTES)
             check_response(response, head)
             if head:
                 yield head
@@ -388,7 +388,7 @@ MAX_HOST_PAGE_BYTES = 1_000_000
 class _HostPage(ContentKindMismatch):
     """A share host answered with its own `page` (bytes) instead of the shared file."""
 
-    def __init__(self, message: str, *, page: bytes) -> None:
+    def __init__(self, message: str = "", *, page: bytes = b"") -> None:
         super().__init__(message, family="html")
         self.page = page
 
@@ -536,34 +536,37 @@ def download_from_google_drive(
     return download_url_contents(confirmed_url, file, **_download_kwargs)
 
 
-_FORM_RE = re.compile(r"<form\b[^>]*\bid=\"download-form\"[^>]*>.*?</form>", re.S)
-_INPUT_RE = re.compile(r"<input\b[^>]*>")
+class _DownloadForm(HTMLParser):
+    """The `action` and the input `fields` of the "Download anyway" form of Drive's page."""
 
+    def __init__(self, page_html: str) -> None:
+        super().__init__()
+        self.action, self.fields, self._inside = "", {}, False
+        self.feed(page_html)
 
-def _html_attributes(tag: str) -> dict:
-    """The double-quoted attributes of an html ``tag``, unescaped.
+    def handle_starttag(self, tag, attrs) -> None:
+        """Read the form, and the inputs in it."""
+        attrs = dict(attrs)
+        if tag == "form" and attrs.get("id") == "download-form":
+            self.action, self._inside = attrs.get("action") or "", True
+        elif tag == "input" and self._inside and attrs.get("name"):
+            self.fields[attrs["name"]] = attrs.get("value") or ""
 
-    >>> _html_attributes('<input type="hidden" name="a" value="1&amp;2">')
-    {'type': 'hidden', 'name': 'a', 'value': '1&2'}
-    """
-    return {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', tag)}
+    def handle_endtag(self, tag) -> None:
+        """Stop at the end of the form."""
+        if tag == "form":
+            self._inside = False
 
 
 def _url_of_confirmation_form(page_html: str) -> str | None:
     """Where the "Download anyway" form of Drive's page leads; None if not to Drive."""
-    form = _FORM_RE.search(page_html)
-    if form is None:
-        return None
-    action = _html_attributes(form.group().split(">", 1)[0]).get("action", "")
-    fields = map(_html_attributes, _INPUT_RE.findall(form.group()))
-    query = urlencode({f["name"]: f.get("value", "") for f in fields if "name" in f})
-    url = f"{action}?{query}"
+    form = _DownloadForm(page_html)
+    url = f"{form.action}?{urlencode(form.fields)}"
     if not url.startswith("https://"):
         return None
     resolved = resolve_share_url(url)
-    if resolved.provider == "google_drive" and resolved.download_endpoint:
-        return url
-    return None
+    is_download = resolved.download_endpoint and resolved.direct_url == url
+    return url if is_download and resolved.provider == "google_drive" else None
 
 
 def url_with_virus_scan_confirmation_token(url, page_html):

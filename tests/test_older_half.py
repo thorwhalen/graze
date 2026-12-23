@@ -5,10 +5,11 @@ Offline: sources are functions, and ``urlopen`` is replaced by a fake.
 
 import io
 import os
+import pickle
 import urllib.request
 
 import pytest
-from dol import Files
+from dol import Files, wrap_kvs
 
 from graze import ContentKindMismatch, Graze, GrazeWithDataRefresh, graze
 from graze.base import Internet, LocalGrazed, url_to_file_download
@@ -58,6 +59,34 @@ def test_max_age_reads_the_age_in_the_cache_it_is_given(tmp_path, source, kind):
     _make_older(tmp_path, 2 * AN_HOUR)
     assert graze(URL, **kwargs) == b"2"
     assert graze(URL, **kwargs) == b"2"
+
+
+def test_max_age_reads_the_file_a_store_maps_the_key_to(tmp_path, source, monkeypatch):
+    """Not another file of that name, in the store's folder or in the current one."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data.csv").write_bytes(b"unrelated")
+    _make_older(tmp_path, 2 * AN_HOUR)
+    codecs = dict(key_encoder=lambda k: k + ".bin", key_decoder=lambda k: k[:-4])
+    for store in (wrap_kvs(Files(str(tmp_path)), **codecs), wrap_kvs({}, **codecs)):
+        kwargs = dict(cache_key="data.csv", source=source, max_age=AN_HOUR)
+        assert graze(URL, store, **kwargs) == graze(URL, store, **kwargs)
+
+
+def test_a_stale_copy_is_returned_when_the_source_is_down(tmp_path, source):
+    store = LocalGrazed(str(tmp_path))
+    store[URL] = b"stale"
+    _make_older(tmp_path, 2 * AN_HOUR)
+
+    class Down:
+        def __getitem__(self, url):
+            raise ConnectionError(url)
+
+    for cache in (str(tmp_path), store):
+        g = GrazeWithDataRefresh(str(tmp_path), Down(), time_to_live=AN_HOUR)
+        g.cache = cache
+        if cache is store:
+            g.url_to_cache_key = lambda url: url
+        assert g[URL] == b"stale"
 
 
 def test_max_age_never_expires_what_has_no_age(source):
@@ -120,6 +149,9 @@ DRIVE_CONFIRMED = (
 PAGE = b"<!DOCTYPE html><html><head><title>Sorry</title></head></html>"
 DRIVE_PAGE = (
     b"<!DOCTYPE html><html><body><p>Would you still like to download this file?</p>"
+    + b"<style>"
+    + b"p{color:red}" * 200
+    + b"</style>"  # long, as the real page is
     b'<form id="download-form" action="https://drive.usercontent.google.com/download"'
     b' method="get"><input type="submit" value="Download anyway"/>'
     b'<input type="hidden" name="id" value="1Ab">'
@@ -167,6 +199,14 @@ def test_the_page_of_a_share_host_is_refused_and_not_cached(
     assert not [p for p in tmp_path.rglob("*") if p.is_file()]
 
 
+def test_a_refusal_can_cross_processes(web):
+    web[DROPBOX_DIRECT] = (HTML, PAGE)
+    with pytest.raises(ContentKindMismatch) as refusal:
+        graze(DROPBOX, {})
+    copy = pickle.loads(pickle.dumps(refusal.value))
+    assert str(copy) == str(refusal.value) and copy.family == "html"
+
+
 def test_a_refused_page_leaves_no_file_and_keeps_the_one_there(web, tmp_path):
     web[DROPBOX_DIRECT] = (HTML, PAGE)
     target = tmp_path / "f"
@@ -190,15 +230,15 @@ def test_a_refused_page_leaves_no_file_and_keeps_the_one_there(web, tmp_path):
 @pytest.mark.parametrize(
     "url, direct", [(DROPBOX, DROPBOX_DIRECT), (DRIVE, DRIVE_DIRECT)]
 )
-def test_a_shared_file_passes(web, tmp_path, url, direct, headers, content):
+def test_a_shared_file_passes(web, url, direct, headers, content):
     web[direct] = (headers, content)
-    assert graze(url, str(tmp_path)) == content
+    assert graze(url, {}) == content
 
 
-def test_a_page_served_on_purpose_passes(web, tmp_path):
+def test_a_page_served_on_purpose_passes(web):
     url = "https://docs.google.com/document/d/1Do/export?format=html"
     web[url] = (HTML, PAGE)
-    assert graze(url, str(tmp_path)) == PAGE
+    assert graze(url, {}) == PAGE
 
 
 @pytest.mark.parametrize("to_file", [False, True])
@@ -230,6 +270,7 @@ def test_a_page_after_the_confirmation_is_refused(web, tmp_path):
         b"https://example.org/download",
         b"http://drive.usercontent.google.com/download",
         b"/download",
+        b"https://drive.google.com/file/d/1Ab/view",  # a page of Drive's, not a download
     ],
 )
 def test_a_form_that_leads_elsewhere_is_not_followed(web, tmp_path, action):
