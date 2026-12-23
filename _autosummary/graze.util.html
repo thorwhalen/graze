@@ -325,7 +325,7 @@
 <td><p>Shortens a long URL by directly calling the TinyURL API endpoint.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#graze.util.url_with_virus_scan_confirmation_token" title="graze.util.url_with_virus_scan_confirmation_token"><code class="xref py py-obj docutils literal notranslate"><span class="pre">url_with_virus_scan_confirmation_token</span></code></a>(url, ...)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">url</span></code> with the <code class="docutils literal notranslate"><span class="pre">confirm</span></code> token found in Google Drive's virus-scan <code class="docutils literal notranslate"><span class="pre">page_html</span></code> appended.</p></td>
+<td><p>The url that confirms the download <code class="docutils literal notranslate"><span class="pre">page_html</span></code> (Google Drive's virus-scan page) asks about.</p></td>
 </tr>
 </tbody>
 </table>
@@ -344,14 +344,22 @@ for a specific condition on the url.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.util.bytes_of_url_content">
-<span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">bytes_of_url_content</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_agent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Wget/1.16</span> <span class="pre">(linux-gnu)'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#graze.util.bytes_of_url_content" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">bytes_of_url_content</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_agent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Wget/1.16</span> <span class="pre">(linux-gnu)'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check_response</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#graze.util.bytes_of_url_content" title="Link to this definition">¶</a></dt>
 <dd><p>Download url contents into a <code class="code docutils literal notranslate"><span class="pre">file</span></code> object, or return bytes if <code class="code docutils literal notranslate"><span class="pre">file</span></code> is None.</p>
+<p>Nothing is written, and no file is made, before the first bytes are there and
+<code class="code docutils literal notranslate"><span class="pre">check_response</span></code> (see <code class="code docutils literal notranslate"><span class="pre">chks_of_url_contents</span></code>) has let them pass.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.util.chks_of_url_contents">
-<span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">chks_of_url_contents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">chk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_agent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Wget/1.16</span> <span class="pre">(linux-gnu)'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/util.html#chks_of_url_contents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.util.chks_of_url_contents" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">chks_of_url_contents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">chk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_agent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Wget/1.16</span> <span class="pre">(linux-gnu)'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check_response</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/util.html#chks_of_url_contents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.util.chks_of_url_contents" title="Link to this definition">¶</a></dt>
 <dd><p>Yield chunks of a url’s contents.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">check_response(response,</span> <span class="pre">head)</span></code> is called with the first bytes before any is
+yielded: it raises to refuse the response.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -394,6 +402,10 @@ already-direct <code class="code docutils literal notranslate"><span class="pre"
 can be downloaded. A <em>folder</em> url, or a Google Workspace document (docs, sheets,
 slides, forms), raises <code class="code docutils literal notranslate"><span class="pre">ShareLinkResolutionError</span></code> – see
 <code class="code docutils literal notranslate"><span class="pre">google_drive_download_url</span></code>.</p>
+<p>For a file too large for its virus scan, Drive answers with a page asking to confirm.
+With <code class="code docutils literal notranslate"><span class="pre">skip_virus_scan_confirmation_page=True</span></code> (what <code class="code docutils literal notranslate"><span class="pre">graze</span></code> uses) the confirmation is
+followed, and any other page of Drive’s (sign in, over quota) raises
+<code class="code docutils literal notranslate"><span class="pre">ContentKindMismatch</span></code>. By default you get whatever Drive answers, page included.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -405,7 +417,8 @@ slides, forms), raises <code class="code docutils literal notranslate"><span cla
 <p>Raises <code class="code docutils literal notranslate"><span class="pre">ShareLinkResolutionError</span></code> (a <code class="code docutils literal notranslate"><span class="pre">ValueError</span></code>) when the link cannot be
 resolved without a provider API – deliberately, in preference to fetching the
 share URL itself and silently storing an HTML preview page as if it were the
-asset.</p>
+asset. For the same reason, raises <code class="code docutils literal notranslate"><span class="pre">ContentKindMismatch</span></code> (also a <code class="code docutils literal notranslate"><span class="pre">ValueError</span></code>) when
+the host answers with a page of its own instead of the file.</p>
 <p>Note that what comes back may be an <em>archive</em>: a Dropbox folder link downloads
 as a single ZIP holding every member. Check
 <code class="code docutils literal notranslate"><span class="pre">resolve_share_url(url).kind</span> <span class="pre">==</span> <span class="pre">ShareLinkKind.ARCHIVE</span></code> and expand it (e.g. with
@@ -424,8 +437,12 @@ as a single ZIP holding every member. Check
 
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.util.download_url_contents">
-<span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">download_url_contents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">chk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_agent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Wget/1.16</span> <span class="pre">(linux-gnu)'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/util.html#download_url_contents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.util.download_url_contents" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">download_url_contents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">chk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_agent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Wget/1.16</span> <span class="pre">(linux-gnu)'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check_response</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/util.html#download_url_contents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.util.download_url_contents" title="Link to this definition">¶</a></dt>
 <dd><p>Download url contents into a <code class="code docutils literal notranslate"><span class="pre">file</span></code> object, or return bytes if <code class="code docutils literal notranslate"><span class="pre">file</span></code> is None.</p>
+<p>Nothing is written, and no file is made, before the first bytes are there and
+<code class="code docutils literal notranslate"><span class="pre">check_response</span></code> (see <code class="code docutils literal notranslate"><span class="pre">chks_of_url_contents</span></code>) has let them pass.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -650,7 +667,8 @@ units.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.util.url_with_virus_scan_confirmation_token">
 <span class="sig-prename descclassname"><span class="pre">graze.util.</span></span><span class="sig-name descname"><span class="pre">url_with_virus_scan_confirmation_token</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">page_html</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/util.html#url_with_virus_scan_confirmation_token"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.util.url_with_virus_scan_confirmation_token" title="Link to this definition">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">url</span></code> with the <code class="docutils literal notranslate"><span class="pre">confirm</span></code> token found in Google Drive’s virus-scan <code class="docutils literal notranslate"><span class="pre">page_html</span></code> appended.</p>
+<dd><p>The url that confirms the download <code class="docutils literal notranslate"><span class="pre">page_html</span></code> (Google Drive’s virus-scan page) asks about.</p>
+<p>It is where the page’s form leads, or <code class="docutils literal notranslate"><span class="pre">url</span></code> with the page’s <code class="docutils literal notranslate"><span class="pre">confirm</span></code> token appended.</p>
 </dd></dl>
 
 </section>
@@ -735,7 +753,7 @@ units.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=7815078d"></script>
+</div><script src="../_static/documentation_options.js?v=d15573eb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

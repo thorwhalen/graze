@@ -201,7 +201,8 @@ for next time you’ll ask for it)
     - Callable: function that takes url and returns contents
     - Gettable: object with \_\_getitem_\_ method
   * **key_ingress** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Function to call on the url before downloading.
-    Typically used to notify user that download is happening.
+    Typically used to notify user that download is happening. If it returns None
+    (a print or a logger call does), the url is downloaded as it is.
   * **refresh** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]) – 
 
     Whether to re-download even if cached. Can be:
@@ -209,6 +210,8 @@ for next time you’ll ask for it)
     - Callable: function(cache_key, url) -> bool to decide dynamically
   * **max_age** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – If not None, number of seconds cached data is considered fresh.
     If cached data is older, it will be re-downloaded. Cannot be used with refresh.
+    The age is that of the cached file, so it has no effect on a cache without files
+    (a dict): what is there never expires.
   * **return_key** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – If True, return the cache_key instead of contents.
   * **rootdir** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – (DEPRECATED) Use ‘cache’ instead. Folder path for caching.
   * **return_filepaths** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – (DEPRECATED) Use ‘return_key’ instead.

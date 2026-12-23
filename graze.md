@@ -1,4 +1,4 @@
-> built 2026-12-23 09:51 UTC from 1ee9a0a (master) · graze 0.1.62. Details: build_info.json
+> built 2026-12-23 13:10 UTC from a11f164 (master) · graze 0.1.63. Details: build_info.json
 
 # index.html.md
 
@@ -128,6 +128,8 @@ content = graze(url, max_age=3600)
 content = graze(url, max_age=86400)
 ```
 
+The age is that of the cached file, wherever your `cache` keeps it. A cache without files (a `dict`) has no ages, so nothing in it expires.
+
 **Custom refresh logic with `refresh`:**
 
 ```python
@@ -178,6 +180,8 @@ import logging
 logger = logging.getLogger(__name__)
 content = graze(url, key_ingress=lambda k: logger.info(f"Fetching fresh data from {k}"))
 ```
+
+A `key_ingress` that returns a URL changes what is downloaded; one that returns nothing, like these, does not.
 
 ### Other useful parameters
 
@@ -455,6 +459,11 @@ direct_download_url("https://drive.google.com/drive/folders/1AbCdEf")
 # ShareLinkResolutionError: Cannot resolve this google_drive link ... enumerating a
 # folder needs the Drive API (files.list with q="'1AbCdEf' in parents") and a credential.
 ```
+
+**A page of the host’s is not taken for the file.** When Dropbox or Drive answers the link
+of a file or a folder with a web page of its own (sign in, deleted, over quota), `graze` raises
+`ContentKindMismatch` instead of caching the page. Drive’s “can’t scan this file for
+viruses” page, which large files get, is followed to the file.
 
 Adding a provider takes no core edits — register an adapter:
 
@@ -791,7 +800,8 @@ for next time you’ll ask for it)
     - Callable: function that takes url and returns contents
     - Gettable: object with \_\_getitem_\_ method
   * **key_ingress** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Function to call on the url before downloading.
-    Typically used to notify user that download is happening.
+    Typically used to notify user that download is happening. If it returns None
+    (a print or a logger call does), the url is downloaded as it is.
   * **refresh** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]) – 
 
     Whether to re-download even if cached. Can be:
@@ -799,6 +809,8 @@ for next time you’ll ask for it)
     - Callable: function(cache_key, url) -> bool to decide dynamically
   * **max_age** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – If not None, number of seconds cached data is considered fresh.
     If cached data is older, it will be re-downloaded. Cannot be used with refresh.
+    The age is that of the cached file, so it has no effect on a cache without files
+    (a dict): what is there never expires.
   * **return_key** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – If True, return the cache_key instead of contents.
   * **rootdir** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – (DEPRECATED) Use ‘cache’ instead. Folder path for caching.
   * **return_filepaths** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – (DEPRECATED) Use ‘return_key’ instead.
@@ -2519,7 +2531,7 @@ Utils
 | [`original_url_of_tiny_url`](_autosummary/graze.util.html.md#graze.util.original_url_of_tiny_url)(tiny_url)                | Expands a short URL by making a HEAD request and following the redirection.                                     |
 | [`store_trans_path`](_autosummary/graze.util.html.md#graze.util.store_trans_path)(store, arg, method)              | Yield the successive translations of `arg` by `method` through a stack of wrapped stores.                       |
 | [`tiny_url`](_autosummary/graze.util.html.md#graze.util.tiny_url)(long_url)                                | Shortens a long URL by directly calling the TinyURL API endpoint.                                               |
-| [`url_with_virus_scan_confirmation_token`](_autosummary/graze.util.html.md#graze.util.url_with_virus_scan_confirmation_token)(url, ...)  | `url` with the `confirm` token found in Google Drive's virus-scan `page_html` appended.                         |
+| [`url_with_virus_scan_confirmation_token`](_autosummary/graze.util.html.md#graze.util.url_with_virus_scan_confirmation_token)(url, ...)  | The url that confirms the download `page_html` (Google Drive's virus-scan page) asks about.                     |
 
 ### graze.util.add_special_url_route(condition, url_download_func)
 
@@ -2529,13 +2541,19 @@ for a specific condition on the url.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### graze.util.bytes_of_url_content(url, `*`, file=None, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.bytes_of_url_content(url, `*`, file=None, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', check_response=None)
 
 Download url contents into a `file` object, or return bytes if `file` is None.
 
-### graze.util.chks_of_url_contents(url, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+Nothing is written, and no file is made, before the first bytes are there and
+`check_response` (see `chks_of_url_contents`) has let them pass.
+
+### graze.util.chks_of_url_contents(url, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', check_response=None)
 
 Yield chunks of a url’s contents.
+
+`check_response(response, head)` is called with the first bytes before any is
+yielded: it raises to refuse the response.
 
 ### graze.util.clog(condition, \*args, log_func=<built-in function print>, \*\*kwargs)
 
@@ -2579,6 +2597,11 @@ can be downloaded. A *folder* url, or a Google Workspace document (docs, sheets,
 slides, forms), raises `ShareLinkResolutionError` – see
 `google_drive_download_url`.
 
+For a file too large for its virus scan, Drive answers with a page asking to confirm.
+With `skip_virus_scan_confirmation_page=True` (what `graze` uses) the confirmation is
+followed, and any other page of Drive’s (sign in, over quota) raises
+`ContentKindMismatch`. By default you get whatever Drive answers, page included.
+
 ### graze.util.download_from_share_link(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
 
 Resolve a share link to its direct-download URL, then download that.
@@ -2586,7 +2609,8 @@ Resolve a share link to its direct-download URL, then download that.
 Raises `ShareLinkResolutionError` (a `ValueError`) when the link cannot be
 resolved without a provider API – deliberately, in preference to fetching the
 share URL itself and silently storing an HTML preview page as if it were the
-asset.
+asset. For the same reason, raises `ContentKindMismatch` (also a `ValueError`) when
+the host answers with a page of its own instead of the file.
 
 Note that what comes back may be an *archive*: a Dropbox folder link downloads
 as a single ZIP holding every member. Check
@@ -2597,9 +2621,12 @@ as a single ZIP holding every member. Check
 
 Download a url’s contents, using a special url route.
 
-### graze.util.download_url_contents(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.download_url_contents(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', check_response=None)
 
 Download url contents into a `file` object, or return bytes if `file` is None.
+
+Nothing is written, and no file is made, before the first bytes are there and
+`check_response` (see `chks_of_url_contents`) has let them pass.
 
 ### graze.util.get_content_size(url, `*`, default=None)
 
@@ -2772,14 +2799,16 @@ Yield the successive translations of `arg` by `method` through a stack of wrappe
 
 ### graze.util.url_with_virus_scan_confirmation_token(url, page_html)
 
-`url` with the `confirm` token found in Google Drive’s virus-scan `page_html` appended.
+The url that confirms the download `page_html` (Google Drive’s virus-scan page) asks about.
+
+It is where the page’s form leads, or `url` with the page’s `confirm` token appended.
 
 
 # about-this-build.html.md
 
 # About this build
 
-This documentation was built on **2026-12-23 09:51 UTC** from commit 1ee9a0a on branch master, for **graze 0.1.62** (from pyproject.toml).
+This documentation was built on **2026-12-23 13:10 UTC** from commit a11f164 on branch master, for **graze 0.1.63** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2788,7 +2817,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2 |
+| Commit              | a11f164c7acb5711cd559305de5ce76f422ac307 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2799,9 +2828,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/graze                                                              |
-| Run          | 51302090966                                                                   |
+| Run          | 51339999362                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2 (in the history of the built commit) |
+| Event commit | a11f164c7acb5711cd559305de5ce76f422ac307 (in the history of the built commit) |
 
 ## Tools
 
@@ -2826,13 +2855,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.62, the same as the documented version.
+Latest release: 0.1.63, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2
+git checkout a11f164c7acb5711cd559305de5ce76f422ac307
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

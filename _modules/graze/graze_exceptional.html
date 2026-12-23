@@ -394,11 +394,15 @@
         <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cache</span><span class="p">,</span> <span class="n">exceptions</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_cache</span> <span class="o">=</span> <span class="n">cache</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_getter</span> <span class="o">=</span> <span class="n">_make_exception_getter</span><span class="p">(</span><span class="n">exceptions</span><span class="p">,</span> <span class="n">cache</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">store</span> <span class="o">=</span> <span class="n">cache</span>  <span class="c1"># its keys are ours (_id_of_key), exceptions aside</span>
             <span class="c1"># Preserve important attributes from the wrapped cache</span>
             <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"_rootdir"</span><span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_rootdir</span> <span class="o">=</span> <span class="n">cache</span><span class="o">.</span><span class="n">_rootdir</span>
             <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"rootdir"</span><span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span> <span class="o">=</span> <span class="n">cache</span><span class="o">.</span><span class="n">rootdir</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_id_of_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">key</span>
 
         <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_getter</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
@@ -651,7 +655,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7815078d"></script>
+</div><script src="../../_static/documentation_options.js?v=d15573eb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

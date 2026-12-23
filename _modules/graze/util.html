@@ -254,12 +254,20 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">urllib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">html.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLParser</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesIO</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlencode</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">graze.content_kind</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">SNIFF_BYTES</span><span class="p">,</span>
+    <span class="n">ContentKindMismatch</span><span class="p">,</span>
+    <span class="n">sniff_content_family</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">graze.guarded</span><span class="w"> </span><span class="kn">import</span> <span class="n">redact_url</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">graze.share_links</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ShareLinkResolutionError</span><span class="p">,</span>
     <span class="n">direct_download_url</span><span class="p">,</span>
+    <span class="n">is_host_page</span><span class="p">,</span>
     <span class="n">resolve_share_url</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -547,11 +555,26 @@
 
 <div class="viewcode-block" id="chks_of_url_contents">
 <a class="viewcode-back" href="../../_autosummary/graze.util.html#graze.util.chks_of_url_contents">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">chks_of_url_contents</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">chk_size</span><span class="o">=</span><span class="n">DFLT_CHK_SIZE</span><span class="p">,</span> <span class="n">user_agent</span><span class="o">=</span><span class="n">DFLT_USER_AGENT</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Yield chunks of a url's contents."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">chks_of_url_contents</span><span class="p">(</span>
+    <span class="n">url</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">chk_size</span><span class="o">=</span><span class="n">DFLT_CHK_SIZE</span><span class="p">,</span>
+    <span class="n">user_agent</span><span class="o">=</span><span class="n">DFLT_USER_AGENT</span><span class="p">,</span>
+    <span class="n">check_response</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Yield chunks of a url's contents.</span>
+
+<span class="sd">    `check_response(response, head)` is called with the first bytes before any is</span>
+<span class="sd">    yielded: it raises to refuse the response.</span>
+<span class="sd">    """</span>
     <span class="n">req</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">Request</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
     <span class="n">req</span><span class="o">.</span><span class="n">add_header</span><span class="p">(</span><span class="s2">"user-agent"</span><span class="p">,</span> <span class="n">user_agent</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">req</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">check_response</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">head</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">SNIFF_BYTES</span><span class="p">)</span>
+            <span class="n">check_response</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="n">head</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">head</span><span class="p">:</span>
+                <span class="k">yield</span> <span class="n">head</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
             <span class="n">chk</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">chk_size</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">chk</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
@@ -564,14 +587,27 @@
 <div class="viewcode-block" id="download_url_contents">
 <a class="viewcode-back" href="../../_autosummary/graze.util.html#graze.util.download_url_contents">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">download_url_contents</span><span class="p">(</span>
-    <span class="n">url</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">chk_size</span><span class="o">=</span><span class="n">DFLT_CHK_SIZE</span><span class="p">,</span> <span class="n">user_agent</span><span class="o">=</span><span class="n">DFLT_USER_AGENT</span>
+    <span class="n">url</span><span class="p">,</span>
+    <span class="n">file</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">chk_size</span><span class="o">=</span><span class="n">DFLT_CHK_SIZE</span><span class="p">,</span>
+    <span class="n">user_agent</span><span class="o">=</span><span class="n">DFLT_USER_AGENT</span><span class="p">,</span>
+    <span class="n">check_response</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Download url contents into a `file` object, or return bytes if `file` is None.</span>
+
+<span class="sd">    Nothing is written, and no file is made, before the first bytes are there and</span>
+<span class="sd">    `check_response` (see `chks_of_url_contents`) has let them pass.</span>
 <span class="sd">    """</span>
+    <span class="n">chks</span> <span class="o">=</span> <span class="n">chks_of_url_contents</span><span class="p">(</span>
+        <span class="n">url</span><span class="p">,</span> <span class="n">chk_size</span><span class="o">=</span><span class="n">chk_size</span><span class="p">,</span> <span class="n">user_agent</span><span class="o">=</span><span class="n">user_agent</span><span class="p">,</span> <span class="n">check_response</span><span class="o">=</span><span class="n">check_response</span>
+    <span class="p">)</span>
+    <span class="n">first_chk</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">chks</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">iter_content_and_copy_to</span><span class="p">(</span><span class="n">file</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">chk</span> <span class="ow">in</span> <span class="n">chks_of_url_contents</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">chk_size</span><span class="o">=</span><span class="n">chk_size</span><span class="p">,</span> <span class="n">user_agent</span><span class="o">=</span><span class="n">user_agent</span><span class="p">):</span>
+        <span class="n">file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">first_chk</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">chk</span> <span class="ow">in</span> <span class="n">chks</span><span class="p">:</span>
             <span class="n">file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">chk</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">file</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -630,6 +666,42 @@
 
 
 
+<span class="n">MAX_HOST_PAGE_BYTES</span> <span class="o">=</span> <span class="mi">1_000_000</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_HostPage</span><span class="p">(</span><span class="n">ContentKindMismatch</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A share host answered with its own `page` (bytes) instead of the shared file."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">page</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s2">"html"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">page</span> <span class="o">=</span> <span class="n">page</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refuse_host_page_of</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Make a `check_response` that refuses the web pages of the host of share link `url`.</span>
+
+<span class="sd">    Such a page (sign in, deleted, over quota) comes with status 200, so without this it</span>
+<span class="sd">    would be stored as if it were the file. A shared file that is itself a web page comes</span>
+<span class="sd">    as an attachment, and passes.</span>
+<span class="sd">    """</span>
+    <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_share_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_response</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="n">head</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_host_page</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">headers</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="n">declared</span> <span class="o">=</span> <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content-type"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">declared</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"text/html"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">sniff_content_family</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">_HostPage</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"That </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2"> link (</span><span class="si">{</span><span class="n">redact_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="si">}</span><span class="s2">) answered with its "</span>
+                <span class="s2">"own page, not the file: it is probably not shared publicly, deleted, "</span>
+                <span class="s2">"or over its download quota."</span><span class="p">,</span>
+                <span class="n">page</span><span class="o">=</span><span class="n">head</span> <span class="o">+</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">MAX_HOST_PAGE_BYTES</span><span class="p">),</span>
+            <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">check_response</span>
+
+
 <div class="viewcode-block" id="download_from_share_link">
 <a class="viewcode-back" href="../../_autosummary/graze.util.html#graze.util.download_from_share_link">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">download_from_share_link</span><span class="p">(</span>
@@ -640,7 +712,8 @@
 <span class="sd">    Raises `ShareLinkResolutionError` (a `ValueError`) when the link cannot be</span>
 <span class="sd">    resolved without a provider API -- deliberately, in preference to fetching the</span>
 <span class="sd">    share URL itself and silently storing an HTML preview page as if it were the</span>
-<span class="sd">    asset.</span>
+<span class="sd">    asset. For the same reason, raises `ContentKindMismatch` (also a `ValueError`) when</span>
+<span class="sd">    the host answers with a page of its own instead of the file.</span>
 
 <span class="sd">    Note that what comes back may be an *archive*: a Dropbox folder link downloads</span>
 <span class="sd">    as a single ZIP holding every member. Check</span>
@@ -648,7 +721,11 @@
 <span class="sd">    `dol.FilesOfZip`) rather than treating those bytes as one asset.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">download_url_contents</span><span class="p">(</span>
-        <span class="n">direct_download_url</span><span class="p">(</span><span class="n">url</span><span class="p">),</span> <span class="n">file</span><span class="p">,</span> <span class="n">chk_size</span><span class="o">=</span><span class="n">chk_size</span><span class="p">,</span> <span class="n">user_agent</span><span class="o">=</span><span class="n">user_agent</span>
+        <span class="n">direct_download_url</span><span class="p">(</span><span class="n">url</span><span class="p">),</span>
+        <span class="n">file</span><span class="p">,</span>
+        <span class="n">chk_size</span><span class="o">=</span><span class="n">chk_size</span><span class="p">,</span>
+        <span class="n">user_agent</span><span class="o">=</span><span class="n">user_agent</span><span class="p">,</span>
+        <span class="n">check_response</span><span class="o">=</span><span class="n">_refuse_host_page_of</span><span class="p">(</span><span class="n">url</span><span class="p">),</span>
     <span class="p">)</span></div>
 
 
@@ -726,28 +803,76 @@
 <span class="sd">    can be downloaded. A *folder* url, or a Google Workspace document (docs, sheets,</span>
 <span class="sd">    slides, forms), raises `ShareLinkResolutionError` -- see</span>
 <span class="sd">    `google_drive_download_url`.</span>
+
+<span class="sd">    For a file too large for its virus scan, Drive answers with a page asking to confirm.</span>
+<span class="sd">    With `skip_virus_scan_confirmation_page=True` (what `graze` uses) the confirmation is</span>
+<span class="sd">    followed, and any other page of Drive's (sign in, over quota) raises</span>
+<span class="sd">    `ContentKindMismatch`. By default you get whatever Drive answers, page included.</span>
 <span class="sd">    """</span>
     <span class="n">_download_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">chk_size</span><span class="o">=</span><span class="n">chk_size</span><span class="p">,</span> <span class="n">user_agent</span><span class="o">=</span><span class="n">user_agent</span><span class="p">)</span>
     <span class="n">download_url</span> <span class="o">=</span> <span class="n">google_drive_download_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-    <span class="n">src</span> <span class="o">=</span> <span class="n">download_url_contents</span><span class="p">(</span><span class="n">download_url</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">_download_kwargs</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">skip_virus_scan_confirmation_page</span><span class="p">:</span>
-        <span class="n">html_prefix</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"&lt;!DOCTYPE html&gt;"</span>
-        <span class="n">first_bytes</span> <span class="o">=</span> <span class="n">_first_bytes</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">html_prefix</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">first_bytes</span> <span class="o">==</span> <span class="n">html_prefix</span><span class="p">:</span>
-            <span class="n">html_content</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
-            <span class="n">url_with_token</span> <span class="o">=</span> <span class="n">url_with_virus_scan_confirmation_token</span><span class="p">(</span>
-                <span class="n">download_url</span><span class="p">,</span> <span class="n">html_content</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">skip_virus_scan_confirmation_page</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">download_url_contents</span><span class="p">(</span><span class="n">download_url</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">_download_kwargs</span><span class="p">)</span>
+
+    <span class="n">_download_kwargs</span><span class="p">[</span><span class="s2">"check_response"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refuse_host_page_of</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">download_url_contents</span><span class="p">(</span><span class="n">download_url</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">_download_kwargs</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">_HostPage</span> <span class="k">as</span> <span class="n">refusal</span><span class="p">:</span>
+        <span class="n">page_html</span> <span class="o">=</span> <span class="n">refusal</span><span class="o">.</span><span class="n">page</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">confirmed_url</span> <span class="o">=</span> <span class="n">url_with_virus_scan_confirmation_token</span><span class="p">(</span>
+                <span class="n">download_url</span><span class="p">,</span> <span class="n">page_html</span>
             <span class="p">)</span>
-            <span class="n">src</span> <span class="o">=</span> <span class="n">download_url_contents</span><span class="p">(</span><span class="n">url_with_token</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">_download_kwargs</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># not the confirmation page</span>
+            <span class="k">raise</span> <span class="n">refusal</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">return</span> <span class="n">download_url_contents</span><span class="p">(</span><span class="n">confirmed_url</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">_download_kwargs</span><span class="p">)</span></div>
 
-    <span class="k">return</span> <span class="n">src</span></div>
 
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_DownloadForm</span><span class="p">(</span><span class="n">HTMLParser</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The `action` and the input `fields` of the "Download anyway" form of Drive's page."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">page_html</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inside</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="p">{},</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">feed</span><span class="p">(</span><span class="n">page_html</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">handle_starttag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Read the form, and the inputs in it."""</span>
+        <span class="n">attrs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">attrs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"form"</span> <span class="ow">and</span> <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"download-form"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">action</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inside</span> <span class="o">=</span> <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="k">elif</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"input"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inside</span> <span class="ow">and</span> <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">[</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">handle_endtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Stop at the end of the form."""</span>
+        <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"form"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_inside</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_url_of_confirmation_form</span><span class="p">(</span><span class="n">page_html</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Where the "Download anyway" form of Drive's page leads; None if not to Drive."""</span>
+    <span class="n">form</span> <span class="o">=</span> <span class="n">_DownloadForm</span><span class="p">(</span><span class="n">page_html</span><span class="p">)</span>
+    <span class="n">url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">form</span><span class="o">.</span><span class="n">action</span><span class="si">}</span><span class="s2">?</span><span class="si">{</span><span class="n">urlencode</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">fields</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"https://"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_share_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+    <span class="n">is_download</span> <span class="o">=</span> <span class="n">resolved</span><span class="o">.</span><span class="n">download_endpoint</span> <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">direct_url</span> <span class="o">==</span> <span class="n">url</span>
+    <span class="k">return</span> <span class="n">url</span> <span class="k">if</span> <span class="n">is_download</span> <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">provider</span> <span class="o">==</span> <span class="s2">"google_drive"</span> <span class="k">else</span> <span class="kc">None</span>
 
 
 <div class="viewcode-block" id="url_with_virus_scan_confirmation_token">
 <a class="viewcode-back" href="../../_autosummary/graze.util.html#graze.util.url_with_virus_scan_confirmation_token">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">url_with_virus_scan_confirmation_token</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">page_html</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""``url`` with the ``confirm`` token found in Google Drive's virus-scan ``page_html`` appended."""</span>
+<span class="w">    </span><span class="sd">"""The url that confirms the download ``page_html`` (Google Drive's virus-scan page) asks about.</span>
+
+<span class="sd">    It is where the page's form leads, or ``url`` with the page's ``confirm`` token appended.</span>
+<span class="sd">    """</span>
+    <span class="n">confirmed_url</span> <span class="o">=</span> <span class="n">_url_of_confirmation_form</span><span class="p">(</span><span class="n">page_html</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">confirmed_url</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">confirmed_url</span>
+
     <span class="c1"># Use regular expressions to find the confirmation token</span>
     <span class="n">confirm_token_match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"confirm=([0-9A-Za-z_\-]+)&amp;"</span><span class="p">,</span> <span class="n">page_html</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">confirm_token_match</span><span class="p">:</span>
@@ -780,7 +905,9 @@
 <span class="c1"># store a login page as if it were the asset.</span>
 <span class="n">special_url_routes</span> <span class="o">=</span> <span class="p">{</span>
     <span class="n">is_dropbox_url</span><span class="p">:</span> <span class="n">download_from_share_link</span><span class="p">,</span>
-    <span class="n">is_google_drive_url</span><span class="p">:</span> <span class="n">download_from_google_drive</span><span class="p">,</span>
+    <span class="n">is_google_drive_url</span><span class="p">:</span> <span class="n">partial</span><span class="p">(</span>
+        <span class="n">download_from_google_drive</span><span class="p">,</span> <span class="n">skip_virus_scan_confirmation_page</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">),</span>
     <span class="n">is_onedrive_url</span><span class="p">:</span> <span class="n">download_from_share_link</span><span class="p">,</span>
 <span class="p">}</span>
 
@@ -847,7 +974,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7815078d"></script>
+</div><script src="../../_static/documentation_options.js?v=d15573eb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

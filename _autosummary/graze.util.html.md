@@ -26,7 +26,7 @@ Utils
 | [`original_url_of_tiny_url`](#graze.util.original_url_of_tiny_url)(tiny_url)                | Expands a short URL by making a HEAD request and following the redirection.                                     |
 | [`store_trans_path`](#graze.util.store_trans_path)(store, arg, method)              | Yield the successive translations of `arg` by `method` through a stack of wrapped stores.                       |
 | [`tiny_url`](#graze.util.tiny_url)(long_url)                                | Shortens a long URL by directly calling the TinyURL API endpoint.                                               |
-| [`url_with_virus_scan_confirmation_token`](#graze.util.url_with_virus_scan_confirmation_token)(url, ...)  | `url` with the `confirm` token found in Google Drive's virus-scan `page_html` appended.                         |
+| [`url_with_virus_scan_confirmation_token`](#graze.util.url_with_virus_scan_confirmation_token)(url, ...)  | The url that confirms the download `page_html` (Google Drive's virus-scan page) asks about.                     |
 
 ### graze.util.add_special_url_route(condition, url_download_func)
 
@@ -36,13 +36,19 @@ for a specific condition on the url.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### graze.util.bytes_of_url_content(url, `*`, file=None, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.bytes_of_url_content(url, `*`, file=None, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', check_response=None)
 
 Download url contents into a `file` object, or return bytes if `file` is None.
 
-### graze.util.chks_of_url_contents(url, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+Nothing is written, and no file is made, before the first bytes are there and
+`check_response` (see `chks_of_url_contents`) has let them pass.
+
+### graze.util.chks_of_url_contents(url, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', check_response=None)
 
 Yield chunks of a url’s contents.
+
+`check_response(response, head)` is called with the first bytes before any is
+yielded: it raises to refuse the response.
 
 ### graze.util.clog(condition, \*args, log_func=<built-in function print>, \*\*kwargs)
 
@@ -86,6 +92,11 @@ can be downloaded. A *folder* url, or a Google Workspace document (docs, sheets,
 slides, forms), raises `ShareLinkResolutionError` – see
 `google_drive_download_url`.
 
+For a file too large for its virus scan, Drive answers with a page asking to confirm.
+With `skip_virus_scan_confirmation_page=True` (what `graze` uses) the confirmation is
+followed, and any other page of Drive’s (sign in, over quota) raises
+`ContentKindMismatch`. By default you get whatever Drive answers, page included.
+
 ### graze.util.download_from_share_link(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
 
 Resolve a share link to its direct-download URL, then download that.
@@ -93,7 +104,8 @@ Resolve a share link to its direct-download URL, then download that.
 Raises `ShareLinkResolutionError` (a `ValueError`) when the link cannot be
 resolved without a provider API – deliberately, in preference to fetching the
 share URL itself and silently storing an HTML preview page as if it were the
-asset.
+asset. For the same reason, raises `ContentKindMismatch` (also a `ValueError`) when
+the host answers with a page of its own instead of the file.
 
 Note that what comes back may be an *archive*: a Dropbox folder link downloads
 as a single ZIP holding every member. Check
@@ -104,9 +116,12 @@ as a single ZIP holding every member. Check
 
 Download a url’s contents, using a special url route.
 
-### graze.util.download_url_contents(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.download_url_contents(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', check_response=None)
 
 Download url contents into a `file` object, or return bytes if `file` is None.
+
+Nothing is written, and no file is made, before the first bytes are there and
+`check_response` (see `chks_of_url_contents`) has let them pass.
 
 ### graze.util.get_content_size(url, `*`, default=None)
 
@@ -279,4 +294,6 @@ Yield the successive translations of `arg` by `method` through a stack of wrappe
 
 ### graze.util.url_with_virus_scan_confirmation_token(url, page_html)
 
-`url` with the `confirm` token found in Google Drive’s virus-scan `page_html` appended.
+The url that confirms the download `page_html` (Google Drive’s virus-scan page) asks about.
+
+It is where the page’s form leads, or `url` with the page’s `confirm` token appended.

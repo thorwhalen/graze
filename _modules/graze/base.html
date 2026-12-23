@@ -527,13 +527,48 @@
     <span class="n">cache</span><span class="p">[</span><span class="n">cache_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">contents</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_should_refresh</span><span class="p">(</span>
-    <span class="n">refresh</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">Callable</span><span class="p">],</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_filepath_in_cache</span><span class="p">(</span>
     <span class="n">cache</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">]],</span>
     <span class="n">cache_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">is_explicit_filepath</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">is_explicit_filepath</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">LocalPath</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The file ``cache`` keeps ``cache_key`` in (there or not), None if it has no files."""</span>
+    <span class="k">if</span> <span class="n">is_explicit_filepath</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cache_key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cache</span><span class="p">),</span> <span class="n">cache_key</span><span class="p">)</span>
+    <span class="n">rootdir</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"rootdir"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rootdir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="c1"># A store that maps its keys knows where it puts this one: a path in its rootdir</span>
+    <span class="n">filepath</span> <span class="o">=</span> <span class="n">inner_most_key</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">filepath</span> <span class="o">!=</span> <span class="n">cache_key</span>
+        <span class="ow">and</span> <span class="n">filepath</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">ensure_slash_suffix</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">rootdir</span><span class="p">)))</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="n">filepath</span>
+    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_older_than</span><span class="p">(</span>
+    <span class="n">max_age</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">]],</span>
+    <span class="n">cache_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">is_explicit_filepath</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the cached copy is more than ``max_age`` seconds old.</span>
+
+<span class="sd">    False when there is no file to read an age from: nothing is cached yet, or the cache</span>
+<span class="sd">    is a mapping without files (a dict).</span>
+<span class="sd">    """</span>
+    <span class="n">filepath</span> <span class="o">=</span> <span class="n">_filepath_in_cache</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">,</span> <span class="n">is_explicit_filepath</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">filepath</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">os</span><span class="o">.</span><span class="n">stat</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span><span class="o">.</span><span class="n">st_mtime</span> <span class="o">&gt;</span> <span class="n">max_age</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_should_refresh</span><span class="p">(</span><span class="n">refresh</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">Callable</span><span class="p">],</span> <span class="n">cache_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Determine if content should be refreshed."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">refresh</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">refresh</span>
@@ -544,27 +579,10 @@
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refresh must be bool or callable. Got: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">refresh</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_max_age_to_refresh_func</span><span class="p">(</span><span class="n">max_age</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Convert max_age to a refresh function."""</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">refresh_func</span><span class="p">(</span><span class="n">cache_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="c1"># For MutableMapping, we can't easily check file age</span>
-        <span class="c1"># So we return False (don't refresh) - the old behavior with Graze</span>
-        <span class="c1"># Note: This is a limitation, but maintains backwards compatibility</span>
-        <span class="c1"># For file-based caches, check the modification time</span>
-        <span class="k">if</span> <span class="n">_is_full_filepath</span><span class="p">(</span><span class="n">cache_key</span><span class="p">):</span>
-            <span class="n">filepath</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cache_key</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Assume it's in DFLT_GRAZE_DIR if we can't determine</span>
-            <span class="n">filepath</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DFLT_GRAZE_DIR</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
-            <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># File doesn't exist, so we need to fetch</span>
-
-        <span class="n">age</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">os</span><span class="o">.</span><span class="n">stat</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span><span class="o">.</span><span class="n">st_mtime</span>
-        <span class="k">return</span> <span class="n">age</span> <span class="o">&gt;</span> <span class="n">max_age</span>
-
-    <span class="k">return</span> <span class="n">refresh_func</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_url_to_download</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="n">Url</span><span class="p">,</span> <span class="n">key_ingress</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Url</span><span class="p">],</span> <span class="n">Url</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Url</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What ``key_ingress`` makes of ``url``: ``url`` itself if it returns None."""</span>
+    <span class="n">new_url</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">key_ingress</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">key_ingress</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">url</span> <span class="k">if</span> <span class="n">new_url</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">new_url</span>
 
 
 <span class="c1"># End of cache helpers</span>
@@ -853,7 +871,7 @@
         <span class="n">contents</span> <span class="o">=</span> <span class="n">read_contents_of_file</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="c1"># if not, get the contents of the url</span>
-        <span class="n">url</span> <span class="o">=</span> <span class="n">url</span> <span class="k">if</span> <span class="n">url_egress</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">url_egress</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+        <span class="n">url</span> <span class="o">=</span> <span class="n">_url_to_download</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">url_egress</span><span class="p">)</span>
         <span class="n">contents</span> <span class="o">=</span> <span class="n">url_to_contents</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ensure_dirs</span><span class="p">:</span>
             <span class="n">_ensure_dirs_of_file_exists</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span>
@@ -1202,16 +1220,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">filepath_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Get the filepath of where graze stored (or would store) the contents for a url locally."""</span>
         <span class="n">cache_key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">url_to_cache_key</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="c1"># It's a folder path</span>
-            <span class="n">expanded_cache</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">expanded_cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># For MutableMapping, if it has a rootdir, use that</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"rootdir"</span><span class="p">):</span>
-                <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
-            <span class="c1"># Otherwise, just return the cache_key (which may not be a filepath)</span>
-            <span class="k">return</span> <span class="n">cache_key</span></div>
+        <span class="c1"># Without files, just return the cache_key (which may not be a filepath)</span>
+        <span class="k">return</span> <span class="n">_filepath_in_cache</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span> <span class="ow">or</span> <span class="n">cache_key</span></div>
 
 
 <div class="viewcode-block" id="Graze.filepath_of_url_downloading_if_necessary">
@@ -1330,23 +1340,7 @@
 
         <span class="k">def</span><span class="w"> </span><span class="nf">should_refresh</span><span class="p">(</span><span class="n">cache_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">            </span><span class="sd">"""Check if cached data is stale based on time_to_live."""</span>
-            <span class="c1"># Determine filepath</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-                <span class="n">expanded_cache</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">)</span>
-                <span class="n">filepath</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">expanded_cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="c1"># For MutableMapping with rootdir</span>
-                <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"rootdir"</span><span class="p">):</span>
-                    <span class="n">filepath</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="c1"># Can't determine age for non-file-based caches</span>
-                    <span class="k">return</span> <span class="kc">False</span>
-
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
-                <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># File doesn't exist, so it's not a refresh situation</span>
-
-            <span class="n">age</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">os</span><span class="o">.</span><span class="n">stat</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span><span class="o">.</span><span class="n">st_mtime</span>
-            <span class="k">return</span> <span class="n">age</span> <span class="o">&gt;</span> <span class="n">time_to_live</span>
+            <span class="k">return</span> <span class="n">_is_older_than</span><span class="p">(</span><span class="n">time_to_live</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">should_refresh</span>
 
@@ -1406,12 +1400,14 @@
                         <span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s2">"There was an error getting </span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
                 <span class="c1"># For 'ignore' and after warning, return stale data directly</span>
-                <span class="c1"># Read the file directly without triggering download</span>
+                <span class="c1"># Read the cache directly without triggering download</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">return_filepaths</span><span class="p">:</span>
                     <span class="k">return</span> <span class="n">filepath</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                        <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+                    <span class="n">contents</span> <span class="o">=</span> <span class="n">_cache_get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span> <span class="n">cache_key</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">contents</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># there, but it could not be read</span>
+                        <span class="k">raise</span>
+                    <span class="k">return</span> <span class="n">contents</span>
 
         <span class="c1"># Get data normally (from cache or download)</span>
         <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">(</span><span class="n">url</span><span class="p">)</span></div>
@@ -1451,12 +1447,15 @@
 <span class="sd">        - Callable: function that takes url and returns contents</span>
 <span class="sd">        - Gettable: object with __getitem__ method</span>
 <span class="sd">    :param key_ingress: Function to call on the url before downloading.</span>
-<span class="sd">        Typically used to notify user that download is happening.</span>
+<span class="sd">        Typically used to notify user that download is happening. If it returns None</span>
+<span class="sd">        (a print or a logger call does), the url is downloaded as it is.</span>
 <span class="sd">    :param refresh: Whether to re-download even if cached. Can be:</span>
 <span class="sd">        - bool: True to always refresh, False to use cache if available</span>
 <span class="sd">        - Callable: function(cache_key, url) -&gt; bool to decide dynamically</span>
 <span class="sd">    :param max_age: If not None, number of seconds cached data is considered fresh.</span>
 <span class="sd">        If cached data is older, it will be re-downloaded. Cannot be used with refresh.</span>
+<span class="sd">        The age is that of the cached file, so it has no effect on a cache without files</span>
+<span class="sd">        (a dict): what is there never expires.</span>
 <span class="sd">    :param return_key: If True, return the cache_key instead of contents.</span>
 <span class="sd">    :param rootdir: (DEPRECATED) Use 'cache' instead. Folder path for caching.</span>
 <span class="sd">    :param return_filepaths: (DEPRECATED) Use 'return_key' instead.</span>
@@ -1496,10 +1495,6 @@
                 <span class="s2">"Cannot specify both 'max_age' and 'refresh'. "</span>
                 <span class="s2">"Use either max_age for time-based refresh, or refresh for custom logic."</span>
             <span class="p">)</span>
-
-    <span class="c1"># Convert max_age to refresh function if provided</span>
-    <span class="k">if</span> <span class="n">max_age</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">refresh</span> <span class="o">=</span> <span class="n">_max_age_to_refresh_func</span><span class="p">(</span><span class="n">max_age</span><span class="p">)</span>
 
     <span class="c1"># Check for rootdir/cache conflict FIRST (before any assignments)</span>
     <span class="k">if</span> <span class="n">rootdir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1551,10 +1546,18 @@
 
         <span class="n">source</span> <span class="o">=</span> <span class="n">_CallableWrapper</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
 
+    <span class="n">where</span> <span class="o">=</span> <span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">,</span> <span class="n">is_explicit_filepath</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_return</span><span class="p">(</span><span class="n">contents</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">return_key</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">contents</span>
+        <span class="k">return</span> <span class="n">_filepath_in_cache</span><span class="p">(</span><span class="o">*</span><span class="n">where</span><span class="p">)</span> <span class="ow">or</span> <span class="n">resolved_cache_key</span>
+
     <span class="c1"># Determine if we should refresh</span>
-    <span class="n">should_download</span> <span class="o">=</span> <span class="n">_should_refresh</span><span class="p">(</span>
-        <span class="n">refresh</span><span class="p">,</span> <span class="n">cache</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">is_explicit_filepath</span>
-    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_age</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">should_download</span> <span class="o">=</span> <span class="n">_is_older_than</span><span class="p">(</span><span class="n">max_age</span><span class="p">,</span> <span class="o">*</span><span class="n">where</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">should_download</span> <span class="o">=</span> <span class="n">_should_refresh</span><span class="p">(</span><span class="n">refresh</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">,</span> <span class="n">url</span><span class="p">)</span>
 
     <span class="c1"># Try to get from cache if not refreshing</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">should_download</span> <span class="ow">and</span> <span class="n">_cache_contains</span><span class="p">(</span>
@@ -1562,39 +1565,15 @@
     <span class="p">):</span>
         <span class="n">contents</span> <span class="o">=</span> <span class="n">_cache_get</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">,</span> <span class="n">is_explicit_filepath</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">contents</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">return_key</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">is_explicit_filepath</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">resolved_cache_key</span><span class="p">)</span>
-                <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-                    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cache</span><span class="p">),</span> <span class="n">resolved_cache_key</span><span class="p">)</span>
-                <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"rootdir"</span><span class="p">):</span>
-                    <span class="c1"># For MutableMapping with rootdir (like Files)</span>
-                    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cache</span><span class="o">.</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="n">resolved_cache_key</span>
-            <span class="k">return</span> <span class="n">contents</span>
+            <span class="k">return</span> <span class="n">to_return</span><span class="p">(</span><span class="n">contents</span><span class="p">)</span>
 
     <span class="c1"># Download fresh content</span>
-    <span class="k">if</span> <span class="n">key_ingress</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">url</span> <span class="o">=</span> <span class="n">key_ingress</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-
-    <span class="n">contents</span> <span class="o">=</span> <span class="n">source</span><span class="p">[</span><span class="n">url</span><span class="p">]</span>
+    <span class="n">contents</span> <span class="o">=</span> <span class="n">source</span><span class="p">[</span><span class="n">_url_to_download</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">key_ingress</span><span class="p">)]</span>
 
     <span class="c1"># Cache the contents</span>
     <span class="n">_cache_set</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">,</span> <span class="n">contents</span><span class="p">,</span> <span class="n">is_explicit_filepath</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">return_key</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">is_explicit_filepath</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">resolved_cache_key</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cache</span><span class="p">),</span> <span class="n">resolved_cache_key</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"rootdir"</span><span class="p">):</span>
-            <span class="c1"># For MutableMapping with rootdir (like Files)</span>
-            <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cache</span><span class="o">.</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">resolved_cache_key</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">resolved_cache_key</span>
-
-    <span class="k">return</span> <span class="n">contents</span></div>
+    <span class="k">return</span> <span class="n">to_return</span><span class="p">(</span><span class="n">contents</span><span class="p">)</span></div>
 
 
 
@@ -1698,7 +1677,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7815078d"></script>
+</div><script src="../../_static/documentation_options.js?v=d15573eb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

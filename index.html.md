@@ -124,6 +124,8 @@ content = graze(url, max_age=3600)
 content = graze(url, max_age=86400)
 ```
 
+The age is that of the cached file, wherever your `cache` keeps it. A cache without files (a `dict`) has no ages, so nothing in it expires.
+
 **Custom refresh logic with `refresh`:**
 
 ```python
@@ -174,6 +176,8 @@ import logging
 logger = logging.getLogger(__name__)
 content = graze(url, key_ingress=lambda k: logger.info(f"Fetching fresh data from {k}"))
 ```
+
+A `key_ingress` that returns a URL changes what is downloaded; one that returns nothing, like these, does not.
 
 ### Other useful parameters
 
@@ -451,6 +455,11 @@ direct_download_url("https://drive.google.com/drive/folders/1AbCdEf")
 # ShareLinkResolutionError: Cannot resolve this google_drive link ... enumerating a
 # folder needs the Drive API (files.list with q="'1AbCdEf' in parents") and a credential.
 ```
+
+**A page of the host’s is not taken for the file.** When Dropbox or Drive answers the link
+of a file or a folder with a web page of its own (sign in, deleted, over quota), `graze` raises
+`ContentKindMismatch` instead of caching the page. Drive’s “can’t scan this file for
+viruses” page, which large files get, is followed to the file.
 
 Adding a provider takes no core edits — register an adapter:
 

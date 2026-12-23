@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T09:51:43Z",
+  "built_at": "2026-12-23T13:10:33Z",
   "package": {
     "name": "graze",
-    "version": "0.1.62",
+    "version": "0.1.63",
     "display_name": "graze",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "1ee9a0a43ebab5ef402f2d7be31e10776f2630b2",
-    "short_commit": "1ee9a0a",
+    "commit": "a11f164c7acb5711cd559305de5ce76f422ac307",
+    "short_commit": "a11f164",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/graze",
-    "commit_url": "https://github.com/thorwhalen/graze/commit/1ee9a0a43ebab5ef402f2d7be31e10776f2630b2",
+    "commit_url": "https://github.com/thorwhalen/graze/commit/a11f164c7acb5711cd559305de5ce76f422ac307",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/graze",
-    "sha": "1ee9a0a43ebab5ef402f2d7be31e10776f2630b2",
+    "sha": "a11f164c7acb5711cd559305de5ce76f422ac307",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "51302090966",
-    "run_url": "https://github.com/thorwhalen/graze/actions/runs/51302090966",
+    "run_id": "51339999362",
+    "run_url": "https://github.com/thorwhalen/graze/actions/runs/51339999362",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.62",
+    "latest": "0.1.63",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout a11f164c7acb5711cd559305de5ce76f422ac307\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

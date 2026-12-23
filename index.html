@@ -367,6 +367,7 @@
 <span class="n">content</span> <span class="o">=</span> <span class="n">graze</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">max_age</span><span class="o">=</span><span class="mi">86400</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>The age is that of the cached file, wherever your <code class="docutils literal notranslate"><span class="pre">cache</span></code> keeps it. A cache without files (a <code class="docutils literal notranslate"><span class="pre">dict</span></code>) has no ages, so nothing in it expires.</p>
 <p><strong>Custom refresh logic with <code class="docutils literal notranslate"><span class="pre">refresh</span></code>:</strong></p>
 <!-- wads-docs: skip fragment; depends on the placeholder URL blocks above -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Always re-download</span>
@@ -417,6 +418,7 @@
 <span class="n">content</span> <span class="o">=</span> <span class="n">graze</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">key_ingress</span><span class="o">=</span><span class="k">lambda</span> <span class="n">k</span><span class="p">:</span> <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fetching fresh data from </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
 </pre></div>
 </div>
+<p>A <code class="docutils literal notranslate"><span class="pre">key_ingress</span></code> that returns a URL changes what is downloaded; one that returns nothing, like these, does not.</p>
 </section>
 <section id="other-useful-parameters">
 <h3>Other useful parameters<a class="headerlink" href="#other-useful-parameters" title="Link to this heading">¶</a></h3>
@@ -668,6 +670,10 @@ measured yet. Those raise <code class="docutils literal notranslate"><span class
 <span class="c1"># folder needs the Drive API (files.list with q="'1AbCdEf' in parents") and a credential.</span>
 </pre></div>
 </div>
+<p><strong>A page of the host’s is not taken for the file.</strong> When Dropbox or Drive answers the link
+of a file or a folder with a web page of its own (sign in, deleted, over quota), <code class="docutils literal notranslate"><span class="pre">graze</span></code> raises
+<code class="docutils literal notranslate"><span class="pre">ContentKindMismatch</span></code> instead of caching the page. Drive’s “can’t scan this file for
+viruses” page, which large files get, is followed to the file.</p>
 <p>Adding a provider takes no core edits — register an adapter:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">graze</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_share_link_resolver</span><span class="p">,</span> <span class="n">ResolvedShareLink</span><span class="p">,</span> <span class="n">ShareLinkKind</span>
 
@@ -767,7 +773,7 @@ to the new format.</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 09:51 UTC from <a href="https://github.com/thorwhalen/graze/commit/1ee9a0a43ebab5ef402f2d7be31e10776f2630b2">1ee9a0a</a> (master) · graze 0.1.62 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 13:10 UTC from <a href="https://github.com/thorwhalen/graze/commit/a11f164c7acb5711cd559305de5ce76f422ac307">a11f164</a> (master) · graze 0.1.63 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -852,7 +858,7 @@ to the new format.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=7815078d"></script>
+</div><script src="_static/documentation_options.js?v=d15573eb"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

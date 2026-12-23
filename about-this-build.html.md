@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-23 09:51 UTC** from commit 1ee9a0a on branch master, for **graze 0.1.62** (from pyproject.toml).
+This documentation was built on **2026-12-23 13:10 UTC** from commit a11f164 on branch master, for **graze 0.1.63** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2 |
+| Commit              | a11f164c7acb5711cd559305de5ce76f422ac307 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/graze                                                              |
-| Run          | 51302090966                                                                   |
+| Run          | 51339999362                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2 (in the history of the built commit) |
+| Event commit | a11f164c7acb5711cd559305de5ce76f422ac307 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.62, the same as the documented version.
+Latest release: 0.1.63, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2
+git checkout a11f164c7acb5711cd559305de5ce76f422ac307
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
