@@ -92,6 +92,8 @@ def _get_old_grazer(src_root=DFLT_GRAZE_DIR, old_grazer=None):
 
 
 def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
+    # One spelling of the folder, so that the backup is made beside it, not in it.
+    src_root = os.path.abspath(os.path.expanduser(src_root))
     src = LocalFiles(src_root)
     old_grazer = _get_old_grazer(src_root, old_grazer)
 
