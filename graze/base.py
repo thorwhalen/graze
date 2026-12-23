@@ -270,13 +270,41 @@ def _cache_set(
     cache[cache_key] = contents
 
 
-def _should_refresh(
-    refresh: Union[bool, Callable],
+def _filepath_in_cache(
     cache: Optional[Union[str, MutableMapping]],
     cache_key: str,
-    url: str,
-    is_explicit_filepath: bool,
+    is_explicit_filepath: bool = False,
+) -> Optional[LocalPath]:
+    """The file ``cache`` keeps ``cache_key`` in (there or not), None if it has no files."""
+    if is_explicit_filepath:
+        return os.path.expanduser(cache_key)
+    if isinstance(cache, str):
+        return os.path.join(os.path.expanduser(cache), cache_key)
+    if hasattr(cache, "rootdir"):  # a MutableMapping of files, like dol.Files
+        return os.path.join(cache.rootdir, cache_key)
+    return None
+
+
+def _is_older_than(
+    max_age: Union[int, float],
+    cache: Optional[Union[str, MutableMapping]],
+    cache_key: str,
+    is_explicit_filepath: bool = False,
 ) -> bool:
+    """Whether the cached copy is more than ``max_age`` seconds old.
+
+    False when there is no file to read an age from: nothing is cached yet, or the cache
+    is a mapping without files (a dict).
+    """
+    filepath = _filepath_in_cache(cache, cache_key, is_explicit_filepath)
+    if isinstance(cache, MutableMapping) and not os.path.exists(filepath or ""):
+        filepath = inner_most_key(cache, cache_key)  # a store that maps its keys
+    if not isinstance(filepath, str) or not os.path.exists(filepath):
+        return False
+    return time.time() - os.stat(filepath).st_mtime > max_age
+
+
+def _should_refresh(refresh: Union[bool, Callable], cache_key: str, url: str) -> bool:
     """Determine if content should be refreshed."""
     if isinstance(refresh, bool):
         return refresh
@@ -287,27 +315,10 @@ def _should_refresh(
     raise ValueError(f"refresh must be bool or callable. Got: {type(refresh)}")
 
 
-def _max_age_to_refresh_func(max_age: Union[int, float]) -> Callable:
-    """Convert max_age to a refresh function."""
-
-    def refresh_func(cache_key: str, url: str) -> bool:
-        # For MutableMapping, we can't easily check file age
-        # So we return False (don't refresh) - the old behavior with Graze
-        # Note: This is a limitation, but maintains backwards compatibility
-        # For file-based caches, check the modification time
-        if _is_full_filepath(cache_key):
-            filepath = os.path.expanduser(cache_key)
-        else:
-            # Assume it's in DFLT_GRAZE_DIR if we can't determine
-            filepath = os.path.join(DFLT_GRAZE_DIR, cache_key)
-
-        if not os.path.exists(filepath):
-            return True  # File doesn't exist, so we need to fetch
-
-        age = time.time() - os.stat(filepath).st_mtime
-        return age > max_age
-
-    return refresh_func
+def _url_to_download(url: Url, key_ingress: Callable[[Url], Url | None] | None) -> Url:
+    """What ``key_ingress`` makes of ``url``: ``url`` itself if it returns None."""
+    new_url = None if key_ingress is None else key_ingress(url)
+    return url if new_url is None else new_url
 
 
 # End of cache helpers
@@ -567,7 +578,7 @@ def url_to_file_download(
         contents = read_contents_of_file(filepath)
     else:
         # if not, get the contents of the url
-        url = url if url_egress is None else url_egress(url)
+        url = _url_to_download(url, url_egress)
         contents = url_to_contents(url)
         if ensure_dirs:
             _ensure_dirs_of_file_exists(filepath)
@@ -902,16 +913,8 @@ class Graze(GrazeBase):
     def filepath_of(self, url: str) -> str:
         """Get the filepath of where graze stored (or would store) the contents for a url locally."""
         cache_key = self.url_to_cache_key(url)
-        if isinstance(self.cache, str):
-            # It's a folder path
-            expanded_cache = os.path.expanduser(self.cache)
-            return os.path.join(expanded_cache, cache_key)
-        else:
-            # For MutableMapping, if it has a rootdir, use that
-            if hasattr(self.cache, "rootdir"):
-                return os.path.join(self.cache.rootdir, cache_key)
-            # Otherwise, just return the cache_key (which may not be a filepath)
-            return cache_key
+        # Without files, just return the cache_key (which may not be a filepath)
+        return _filepath_in_cache(self.cache, cache_key) or cache_key
 
     def filepath_of_url_downloading_if_necessary(self, url):
         """Get the file path for the url, downloading contents before hand if necessary.
@@ -1023,23 +1026,7 @@ class GrazeWithDataRefresh(Graze):
 
         def should_refresh(cache_key: str, url: str) -> bool:
             """Check if cached data is stale based on time_to_live."""
-            # Determine filepath
-            if isinstance(self.cache, str):
-                expanded_cache = os.path.expanduser(self.cache)
-                filepath = os.path.join(expanded_cache, cache_key)
-            else:
-                # For MutableMapping with rootdir
-                if hasattr(self.cache, "rootdir"):
-                    filepath = os.path.join(self.cache.rootdir, cache_key)
-                else:
-                    # Can't determine age for non-file-based caches
-                    return False
-
-            if not os.path.exists(filepath):
-                return False  # File doesn't exist, so it's not a refresh situation
-
-            age = time.time() - os.stat(filepath).st_mtime
-            return age > time_to_live
+            return _is_older_than(time_to_live, self.cache, cache_key)
 
         return should_refresh
 
@@ -1141,12 +1128,15 @@ def graze(
         - Callable: function that takes url and returns contents
         - Gettable: object with __getitem__ method
     :param key_ingress: Function to call on the url before downloading.
-        Typically used to notify user that download is happening.
+        Typically used to notify user that download is happening. If it returns None
+        (a print or a logger call does), the url is downloaded as it is.
     :param refresh: Whether to re-download even if cached. Can be:
         - bool: True to always refresh, False to use cache if available
         - Callable: function(cache_key, url) -> bool to decide dynamically
     :param max_age: If not None, number of seconds cached data is considered fresh.
         If cached data is older, it will be re-downloaded. Cannot be used with refresh.
+        The age is that of the cached file, so it has no effect on a cache without files
+        (a dict): what is there never expires.
     :param return_key: If True, return the cache_key instead of contents.
     :param rootdir: (DEPRECATED) Use 'cache' instead. Folder path for caching.
     :param return_filepaths: (DEPRECATED) Use 'return_key' instead.
@@ -1186,10 +1176,6 @@ def graze(
                 "Cannot specify both 'max_age' and 'refresh'. "
                 "Use either max_age for time-based refresh, or refresh for custom logic."
             )
-
-    # Convert max_age to refresh function if provided
-    if max_age is not None:
-        refresh = _max_age_to_refresh_func(max_age)
 
     # Check for rootdir/cache conflict FIRST (before any assignments)
     if rootdir is not None and cache is not None:
@@ -1241,10 +1227,14 @@ def graze(
 
         source = _CallableWrapper(source)
 
+    where = (cache, resolved_cache_key, is_explicit_filepath)
+    key_to_return = _filepath_in_cache(*where) or resolved_cache_key
+
     # Determine if we should refresh
-    should_download = _should_refresh(
-        refresh, cache, resolved_cache_key, url, is_explicit_filepath
-    )
+    if max_age is not None:
+        should_download = _is_older_than(max_age, *where)
+    else:
+        should_download = _should_refresh(refresh, resolved_cache_key, url)
 
     # Try to get from cache if not refreshing
     if not should_download and _cache_contains(
@@ -1252,39 +1242,15 @@ def graze(
     ):
         contents = _cache_get(cache, resolved_cache_key, is_explicit_filepath)
         if contents is not None:
-            if return_key:
-                if is_explicit_filepath:
-                    return os.path.expanduser(resolved_cache_key)
-                elif isinstance(cache, str):
-                    return os.path.join(os.path.expanduser(cache), resolved_cache_key)
-                elif hasattr(cache, "rootdir"):
-                    # For MutableMapping with rootdir (like Files)
-                    return os.path.join(cache.rootdir, resolved_cache_key)
-                else:
-                    return resolved_cache_key
-            return contents
+            return key_to_return if return_key else contents
 
     # Download fresh content
-    if key_ingress is not None:
-        url = key_ingress(url)
-
-    contents = source[url]
+    contents = source[_url_to_download(url, key_ingress)]
 
     # Cache the contents
     _cache_set(cache, resolved_cache_key, contents, is_explicit_filepath)
 
-    if return_key:
-        if is_explicit_filepath:
-            return os.path.expanduser(resolved_cache_key)
-        elif isinstance(cache, str):
-            return os.path.join(os.path.expanduser(cache), resolved_cache_key)
-        elif hasattr(cache, "rootdir"):
-            # For MutableMapping with rootdir (like Files)
-            return os.path.join(cache.rootdir, resolved_cache_key)
-        else:
-            return resolved_cache_key
-
-    return contents
+    return key_to_return if return_key else contents
 
 
 graze.key_ingress_print_downloading_message = key_egress_print_downloading_message
