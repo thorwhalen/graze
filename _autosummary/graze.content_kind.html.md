@@ -35,9 +35,11 @@ one that buffers.
 Two deliberate design choices, both of which trade a missed catch for never refusing
 something genuine:
 
-- **Unknown is permissive.** An unrecognised payload passes. An exotic-but-legitimate
-  codec must not be refused merely because this table has not heard of it.
-- **Audio and video are not distinguished.** Magic bytes identify a *container*, and
+- **Unknown is permissive by default.** An unrecognised payload passes. An
+  exotic-but-legitimate codec must not be refused merely because this table has not heard
+  of it. A caller handing the bytes to something that *interprets* unknown formats (a
+  media demuxer opens playlists that name other files) passes `strict=True` instead.
+- **Audio and video are not distinguished** (unless `strict`: name both to accept both). Magic bytes identify a *container*, and
   ISO-BMFF, Matroska and Ogg all carry audio-only and video streams alike — an audio-only
   `.mp4` opens with an `ftyp` a table cannot tell from a video’s. Deciding needs the
   track list. Refusing on that evidence would reject real audio, which is strictly worse
@@ -55,8 +57,9 @@ This module is dependency-free and network-free, like [`graze.share_links`](graz
 
 | [`sniff_content_family`](#graze.content_kind.sniff_content_family)(head)                        | Classify the leading bytes of a payload, or `None` when unrecognised.                                              |
 |----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| [`assert_content_kind`](#graze.content_kind.assert_content_kind)(head, \*, expect_kind[, url]) | Raise [`ContentKindMismatch`](#graze.content_kind.ContentKindMismatch) unless `head` looks like `expect_kind`. |
-| [`kind_checked`](#graze.content_kind.kind_checked)(chunks, \*, expect_kind[, url])      | Wrap a byte stream so its head is asserted **before any chunk escapes**.                                           |
+| [`is_markup`](#graze.content_kind.is_markup)(head)                                   | True iff the payload is text that opens with a tag (SVG, HTML, any XML).                                           |
+| [`assert_content_kind`](#graze.content_kind.assert_content_kind)(head, \*, expect_kind[, ...]) | Raise [`ContentKindMismatch`](#graze.content_kind.ContentKindMismatch) unless `head` looks like `expect_kind`. |
+| [`kind_checked`](#graze.content_kind.kind_checked)(chunks, \*, expect_kind[, url, ...]) | Wrap a byte stream so its head is asserted **before any chunk escapes**.                                           |
 
 ### Exceptions
 
@@ -88,7 +91,7 @@ How many leading bytes are enough to classify a payload. Every signature this mo
 knows lives well inside the first 64; the margin absorbs a BOM plus leading whitespace
 on a text-shaped payload.
 
-### graze.content_kind.assert_content_kind(head, `*`, expect_kind, url=None)
+### graze.content_kind.assert_content_kind(head, `*`, expect_kind, url=None, strict=False, allow_markup=None)
 
 Raise [`ContentKindMismatch`](#graze.content_kind.ContentKindMismatch) unless `head` looks like `expect_kind`.
 
@@ -101,14 +104,22 @@ The rule, branch by branch:
   share link resolves to (see [`graze.share_links.ShareLinkKind`](graze.share_links.html.md#graze.share_links.ShareLinkKind) `ARCHIVE`);
 - a recognised media family that **disagrees** with `expect_kind` is refused — the
   assertion is against what was asked for, not merely against “not a web page”;
-- **except audio against video**, allowed both ways (see the module docstring);
-- an **unrecognised** payload passes.
+- **except audio against video**, allowed both ways unless `strict` (see the module
+  docstring);
+- an **unrecognised** payload passes, unless `strict`.
 
 * **Parameters:**
   * **head** ([`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)) – The leading bytes of the payload (see [`SNIFF_BYTES`](#graze.content_kind.SNIFF_BYTES)).
-  * **expect_kind** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The declared kind — typically image/video/audio/json.
+  * **expect_kind** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The declared kind — typically image/video/audio/json — or several,
+    any one of which will do.
   * **url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Included in the message when given, so an operator can tell *which* fetch was
     refused without correlating logs.
+  * **strict** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Refuse what is not recognised (an empty payload included), and do not
+    take audio for video or video for audio: name both to accept both. This
+    checks the head only and does not bind a demuxer, so a caller of ffmpeg
+    should still restrict its formats and protocols.
+  * **allow_markup** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – Accept a text-based image (SVG) as an `image`. Defaults to
+    `not strict`.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -121,9 +132,35 @@ Traceback (most recent call last):
 graze.content_kind.ContentKindMismatch: expected video bytes, got an archive...
 ```
 
-### graze.content_kind.kind_checked(chunks, `*`, expect_kind, url=None)
+```pycon
+>>> assert_content_kind(b'#EXTM3U', expect_kind=('image', 'video'), strict=True)
+Traceback (most recent call last):
+    ...
+graze.content_kind.ContentKindMismatch: expected image or video bytes, got unrecognised bytes...
+```
+
+### graze.content_kind.is_markup(head)
+
+True iff the payload is text that opens with a tag (SVG, HTML, any XML).
+
+Tells a text-based image from a binary one: both are family `'image'`, but an SVG
+can reference other files.
+
+```pycon
+>>> is_markup(b'<svg xmlns="http://www.w3.org/2000/svg">')
+True
+>>> is_markup(b'\x89PNG\r\n\x1a\n')
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### graze.content_kind.kind_checked(chunks, `*`, expect_kind, url=None, strict=False, allow_markup=None)
 
 Wrap a byte stream so its head is asserted **before any chunk escapes**.
+
+The keyword arguments are [`assert_content_kind()`](#graze.content_kind.assert_content_kind)’s.
 
 Buffers until it holds at least [`SNIFF_BYTES`](#graze.content_kind.SNIFF_BYTES), runs [`assert_content_kind()`](#graze.content_kind.assert_content_kind),
 and only then starts yielding. Checking before yielding — rather than after the stream

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T06:29:11Z",
+  "built_at": "2026-12-23T09:51:43Z",
   "package": {
     "name": "graze",
-    "version": "0.1.61",
+    "version": "0.1.62",
     "display_name": "graze",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "2784b8474a86ca4522916e892516bbce9758c860",
-    "short_commit": "2784b84",
+    "commit": "1ee9a0a43ebab5ef402f2d7be31e10776f2630b2",
+    "short_commit": "1ee9a0a",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/graze",
-    "commit_url": "https://github.com/thorwhalen/graze/commit/2784b8474a86ca4522916e892516bbce9758c860",
+    "commit_url": "https://github.com/thorwhalen/graze/commit/1ee9a0a43ebab5ef402f2d7be31e10776f2630b2",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/graze",
-    "sha": "2784b8474a86ca4522916e892516bbce9758c860",
+    "sha": "1ee9a0a43ebab5ef402f2d7be31e10776f2630b2",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "51265964216",
-    "run_url": "https://github.com/thorwhalen/graze/actions/runs/51265964216",
+    "run_id": "51302090966",
+    "run_url": "https://github.com/thorwhalen/graze/actions/runs/51302090966",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 8,
-    "objects_documented": 113
+    "objects_documented": 114
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.61",
+    "latest": "0.1.62",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout 2784b8474a86ca4522916e892516bbce9758c860\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/graze && cd graze\ngit checkout 1ee9a0a43ebab5ef402f2d7be31e10776f2630b2\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

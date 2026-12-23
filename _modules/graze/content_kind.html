@@ -275,9 +275,11 @@
 <span class="sd">Two deliberate design choices, both of which trade a missed catch for never refusing</span>
 <span class="sd">something genuine:</span>
 
-<span class="sd">- **Unknown is permissive.** An unrecognised payload passes. An exotic-but-legitimate</span>
-<span class="sd">  codec must not be refused merely because this table has not heard of it.</span>
-<span class="sd">- **Audio and video are not distinguished.** Magic bytes identify a *container*, and</span>
+<span class="sd">- **Unknown is permissive by default.** An unrecognised payload passes. An</span>
+<span class="sd">  exotic-but-legitimate codec must not be refused merely because this table has not heard</span>
+<span class="sd">  of it. A caller handing the bytes to something that *interprets* unknown formats (a</span>
+<span class="sd">  media demuxer opens playlists that name other files) passes ``strict=True`` instead.</span>
+<span class="sd">- **Audio and video are not distinguished** (unless ``strict``: name both to accept both). Magic bytes identify a *container*, and</span>
 <span class="sd">  ISO-BMFF, Matroska and Ogg all carry audio-only and video streams alike — an audio-only</span>
 <span class="sd">  ``.mp4`` opens with an ``ftyp`` a table cannot tell from a video's. Deciding needs the</span>
 <span class="sd">  track list. Refusing on that evidence would reject real audio, which is strictly worse</span>
@@ -289,12 +291,13 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ContentKindMismatch"</span><span class="p">,</span>
     <span class="s2">"SNIFF_BYTES"</span><span class="p">,</span>
     <span class="s2">"sniff_content_family"</span><span class="p">,</span>
+    <span class="s2">"is_markup"</span><span class="p">,</span>
     <span class="s2">"assert_content_kind"</span><span class="p">,</span>
     <span class="s2">"kind_checked"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -322,7 +325,7 @@
         <span class="n">message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">family</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">expect_kind</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">expect_kind</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">family</span> <span class="o">=</span> <span class="n">family</span>
@@ -523,6 +526,28 @@
 
 
 
+<div class="viewcode-block" id="is_markup">
+<a class="viewcode-back" href="../../_autosummary/graze.content_kind.html#graze.content_kind.is_markup">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_markup</span><span class="p">(</span><span class="n">head</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""True iff the payload is text that opens with a tag (SVG, HTML, any XML).</span>
+
+<span class="sd">    Tells a text-based image from a binary one: both are family ``'image'``, but an SVG</span>
+<span class="sd">    can reference other files.</span>
+
+<span class="sd">    &gt;&gt;&gt; is_markup(b'&lt;svg xmlns="http://www.w3.org/2000/svg"&gt;')</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; is_markup(b'\\x89PNG\\r\\n\\x1a\\n')</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">codec</span> <span class="o">=</span> <span class="s2">"utf-8"</span>
+    <span class="k">for</span> <span class="n">bom</span><span class="p">,</span> <span class="n">bom_codec</span> <span class="ow">in</span> <span class="n">_TEXT_BOMS</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">head</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">bom</span><span class="p">):</span>
+            <span class="n">head</span><span class="p">,</span> <span class="n">codec</span> <span class="o">=</span> <span class="n">head</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">bom</span><span class="p">)</span> <span class="p">:],</span> <span class="n">bom_codec</span>
+            <span class="k">break</span>
+    <span class="k">return</span> <span class="n">head</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">codec</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_looks_like_bmp</span><span class="p">(</span><span class="n">head</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""True iff ``head`` is a BMP, checked past the 2-byte ``BM`` magic.</span>
 
@@ -631,7 +656,12 @@
 <div class="viewcode-block" id="assert_content_kind">
 <a class="viewcode-back" href="../../_autosummary/graze.content_kind.html#graze.content_kind.assert_content_kind">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">assert_content_kind</span><span class="p">(</span>
-    <span class="n">head</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">expect_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">head</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">expect_kind</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+    <span class="n">url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">allow_markup</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Raise :class:`ContentKindMismatch` unless ``head`` looks like ``expect_kind``.</span>
 
@@ -644,14 +674,22 @@
 <span class="sd">      share link resolves to (see :class:`graze.share_links.ShareLinkKind` ``ARCHIVE``);</span>
 <span class="sd">    - a recognised media family that **disagrees** with ``expect_kind`` is refused — the</span>
 <span class="sd">      assertion is against what was asked for, not merely against "not a web page";</span>
-<span class="sd">    - **except audio against video**, allowed both ways (see the module docstring);</span>
-<span class="sd">    - an **unrecognised** payload passes.</span>
+<span class="sd">    - **except audio against video**, allowed both ways unless ``strict`` (see the module</span>
+<span class="sd">      docstring);</span>
+<span class="sd">    - an **unrecognised** payload passes, unless ``strict``.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        head: The leading bytes of the payload (see :data:`SNIFF_BYTES`).</span>
-<span class="sd">        expect_kind: The declared kind — typically image/video/audio/json.</span>
+<span class="sd">        expect_kind: The declared kind — typically image/video/audio/json — or several,</span>
+<span class="sd">            any one of which will do.</span>
 <span class="sd">        url: Included in the message when given, so an operator can tell *which* fetch was</span>
 <span class="sd">            refused without correlating logs.</span>
+<span class="sd">        strict: Refuse what is not recognised (an empty payload included), and do not</span>
+<span class="sd">            take audio for video or video for audio: name both to accept both. This</span>
+<span class="sd">            checks the head only and does not bind a demuxer, so a caller of ffmpeg</span>
+<span class="sd">            should still restrict its formats and protocols.</span>
+<span class="sd">        allow_markup: Accept a text-based image (SVG) as an ``image``. Defaults to</span>
+<span class="sd">            ``not strict``.</span>
 
 <span class="sd">    &gt;&gt;&gt; assert_content_kind(b'\\x89PNG\\r\\n\\x1a\\n', expect_kind='image')  # passes</span>
 <span class="sd">    &gt;&gt;&gt; assert_content_kind(b'\\x00\\x00\\x00\\x18ftypisom', expect_kind='audio')  # ambiguous, passes</span>
@@ -659,18 +697,63 @@
 <span class="sd">    Traceback (most recent call last):</span>
 <span class="sd">        ...</span>
 <span class="sd">    graze.content_kind.ContentKindMismatch: expected video bytes, got an archive...</span>
+
+<span class="sd">    &gt;&gt;&gt; assert_content_kind(b'#EXTM3U', expect_kind=('image', 'video'), strict=True)</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">        ...</span>
+<span class="sd">    graze.content_kind.ContentKindMismatch: expected image or video bytes, got unrecognised bytes...</span>
 <span class="sd">    """</span>
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">(</span><span class="n">expect_kind</span><span class="p">,)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">expect_kind</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">expect_kind</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">kinds</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"expect_kind must name at least one kind"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">expect_kind</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="n">expect_kind</span> <span class="o">=</span> <span class="n">kinds</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="s2">" or "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kinds</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">allow_markup</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">allow_markup</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">strict</span>
+
     <span class="n">family</span> <span class="o">=</span> <span class="n">sniff_content_family</span><span class="p">(</span><span class="n">head</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">family</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">family</span> <span class="o">==</span> <span class="n">expect_kind</span><span class="p">:</span>
-        <span class="k">return</span>
-    <span class="k">if</span> <span class="n">family</span> <span class="ow">in</span> <span class="n">_CONTAINER_AMBIGUOUS</span> <span class="ow">and</span> <span class="n">expect_kind</span> <span class="ow">in</span> <span class="n">_CONTAINER_AMBIGUOUS</span><span class="p">:</span>
-        <span class="k">return</span>
     <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" from </span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">family</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># A head of blanks, or UTF-16 without its mark, could still open an SVG.</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="n">allow_markup</span>
+            <span class="ow">and</span> <span class="s2">"image"</span> <span class="ow">in</span> <span class="n">kinds</span>
+            <span class="ow">and</span> <span class="n">head</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">head</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">is_markup</span><span class="p">(</span><span class="n">head</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)))</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got text markup that may be an SVG."</span><span class="p">,</span>
+                <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">strict</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got unrecognised bytes — a strict check "</span>
+            <span class="sa">f</span><span class="s2">"refuses what it cannot name."</span><span class="p">,</span>
+            <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="c1"># Strict takes no audio for video (or the reverse): a tag such as ID3 reads as</span>
+    <span class="c1"># audio and can sit in front of anything.</span>
+    <span class="n">accepted</span> <span class="o">=</span> <span class="n">family</span> <span class="ow">in</span> <span class="n">kinds</span> <span class="ow">or</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">strict</span>
+        <span class="ow">and</span> <span class="n">family</span> <span class="ow">in</span> <span class="n">_CONTAINER_AMBIGUOUS</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_CONTAINER_AMBIGUOUS</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">kinds</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">accepted</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">allow_markup</span> <span class="ow">or</span> <span class="n">family</span> <span class="o">!=</span> <span class="s2">"image"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">is_markup</span><span class="p">(</span><span class="n">head</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got a text-based image (SVG), which can "</span>
+            <span class="sa">f</span><span class="s2">"reference other files. Pass allow_markup=True to accept it."</span><span class="p">,</span>
+            <span class="n">family</span><span class="o">=</span><span class="n">family</span><span class="p">,</span>
+            <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">family</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">expect_kind</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got an HTML page. The server answered "</span>
+            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got an HTML page. The server answered "</span>
             <span class="sa">f</span><span class="s2">"with a web page (an error, login or preview page) rather than the media "</span>
-            <span class="sa">f</span><span class="s2">"itself — refusing to store it as a </span><span class="si">{</span><span class="n">expect_kind</span><span class="si">}</span><span class="s2">. The usual cause is a "</span>
+            <span class="sa">f</span><span class="s2">"itself — refusing to store it as </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2">. The usual cause is a "</span>
             <span class="sa">f</span><span class="s2">"share link that is not public: set it to anyone-with-the-link, or use a "</span>
             <span class="sa">f</span><span class="s2">"direct-download URL."</span><span class="p">,</span>
             <span class="n">family</span><span class="o">=</span><span class="n">family</span><span class="p">,</span>
@@ -678,14 +761,14 @@
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">family</span> <span class="o">==</span> <span class="s2">"archive"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">expect_kind</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got an archive (ZIP/gzip). A folder "</span>
+            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got an archive (ZIP/gzip). A folder "</span>
             <span class="sa">f</span><span class="s2">"share link downloads as a single archive of many files — expand it into one "</span>
             <span class="sa">f</span><span class="s2">"asset per member, or share the individual file instead."</span><span class="p">,</span>
             <span class="n">family</span><span class="o">=</span><span class="n">family</span><span class="p">,</span>
             <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">raise</span> <span class="n">ContentKindMismatch</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">expect_kind</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">family</span><span class="si">}</span><span class="s2"> — refusing to store it under "</span>
+        <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">wanted</span><span class="si">}</span><span class="s2"> bytes</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">family</span><span class="si">}</span><span class="s2"> — refusing to store it under "</span>
         <span class="sa">f</span><span class="s2">"the wrong kind."</span><span class="p">,</span>
         <span class="n">family</span><span class="o">=</span><span class="n">family</span><span class="p">,</span>
         <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
@@ -696,9 +779,16 @@
 <div class="viewcode-block" id="kind_checked">
 <a class="viewcode-back" href="../../_autosummary/graze.content_kind.html#graze.content_kind.kind_checked">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">kind_checked</span><span class="p">(</span>
-    <span class="n">chunks</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">bytes</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">expect_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">chunks</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">bytes</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">expect_kind</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+    <span class="n">url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">allow_markup</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">bytes</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Wrap a byte stream so its head is asserted **before any chunk escapes**.</span>
+
+<span class="sd">    The keyword arguments are :func:`assert_content_kind`'s.</span>
 
 <span class="sd">    Buffers until it holds at least :data:`SNIFF_BYTES`, runs :func:`assert_content_kind`,</span>
 <span class="sd">    and only then starts yielding. Checking before yielding — rather than after the stream</span>
@@ -731,7 +821,13 @@
         <span class="n">head</span> <span class="o">+=</span> <span class="n">chunk</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">SNIFF_BYTES</span><span class="p">:</span>
             <span class="k">break</span>
-    <span class="n">assert_content_kind</span><span class="p">(</span><span class="nb">bytes</span><span class="p">(</span><span class="n">head</span><span class="p">),</span> <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">)</span>
+    <span class="n">assert_content_kind</span><span class="p">(</span>
+        <span class="nb">bytes</span><span class="p">(</span><span class="n">head</span><span class="p">),</span>
+        <span class="n">expect_kind</span><span class="o">=</span><span class="n">expect_kind</span><span class="p">,</span>
+        <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
+        <span class="n">strict</span><span class="o">=</span><span class="n">strict</span><span class="p">,</span>
+        <span class="n">allow_markup</span><span class="o">=</span><span class="n">allow_markup</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">head</span><span class="p">:</span>
         <span class="k">yield</span> <span class="nb">bytes</span><span class="p">(</span><span class="n">head</span><span class="p">)</span>
     <span class="k">yield from</span> <span class="n">stream</span></div>
@@ -764,7 +860,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=58a49d66"></script>
+</div><script src="../../_static/documentation_options.js?v=7815078d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

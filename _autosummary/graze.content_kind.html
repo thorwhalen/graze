@@ -284,9 +284,11 @@ one that buffers.</p>
 <p>Two deliberate design choices, both of which trade a missed catch for never refusing
 something genuine:</p>
 <ul class="simple">
-<li><p><strong>Unknown is permissive.</strong> An unrecognised payload passes. An exotic-but-legitimate
-codec must not be refused merely because this table has not heard of it.</p></li>
-<li><p><strong>Audio and video are not distinguished.</strong> Magic bytes identify a <em>container</em>, and
+<li><p><strong>Unknown is permissive by default.</strong> An unrecognised payload passes. An
+exotic-but-legitimate codec must not be refused merely because this table has not heard
+of it. A caller handing the bytes to something that <em>interprets</em> unknown formats (a
+media demuxer opens playlists that name other files) passes <code class="docutils literal notranslate"><span class="pre">strict=True</span></code> instead.</p></li>
+<li><p><strong>Audio and video are not distinguished</strong> (unless <code class="docutils literal notranslate"><span class="pre">strict</span></code>: name both to accept both). Magic bytes identify a <em>container</em>, and
 ISO-BMFF, Matroska and Ogg all carry audio-only and video streams alike — an audio-only
 <code class="docutils literal notranslate"><span class="pre">.mp4</span></code> opens with an <code class="docutils literal notranslate"><span class="pre">ftyp</span></code> a table cannot tell from a video’s. Deciding needs the
 track list. Refusing on that evidence would reject real audio, which is strictly worse
@@ -311,10 +313,13 @@ signatures are unambiguous.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#graze.content_kind.sniff_content_family" title="graze.content_kind.sniff_content_family"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sniff_content_family</span></code></a>(head)</p></td>
 <td><p>Classify the leading bytes of a payload, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when unrecognised.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#graze.content_kind.assert_content_kind" title="graze.content_kind.assert_content_kind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">assert_content_kind</span></code></a>(head, *, expect_kind[, url])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#graze.content_kind.is_markup" title="graze.content_kind.is_markup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_markup</span></code></a>(head)</p></td>
+<td><p>True iff the payload is text that opens with a tag (SVG, HTML, any XML).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#graze.content_kind.assert_content_kind" title="graze.content_kind.assert_content_kind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">assert_content_kind</span></code></a>(head, *, expect_kind[, ...])</p></td>
 <td><p>Raise <a class="reference internal" href="#graze.content_kind.ContentKindMismatch" title="graze.content_kind.ContentKindMismatch"><code class="xref py py-class docutils literal notranslate"><span class="pre">ContentKindMismatch</span></code></a> unless <code class="docutils literal notranslate"><span class="pre">head</span></code> looks like <code class="docutils literal notranslate"><span class="pre">expect_kind</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#graze.content_kind.kind_checked" title="graze.content_kind.kind_checked"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kind_checked</span></code></a>(chunks, *, expect_kind[, url])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#graze.content_kind.kind_checked" title="graze.content_kind.kind_checked"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kind_checked</span></code></a>(chunks, *, expect_kind[, url, ...])</p></td>
 <td><p>Wrap a byte stream so its head is asserted <strong>before any chunk escapes</strong>.</p></td>
 </tr>
 </tbody>
@@ -360,7 +365,7 @@ on a text-shaped payload.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.content_kind.assert_content_kind">
-<span class="sig-prename descclassname"><span class="pre">graze.content_kind.</span></span><span class="sig-name descname"><span class="pre">assert_content_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">head</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/content_kind.html#assert_content_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.content_kind.assert_content_kind" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">graze.content_kind.</span></span><span class="sig-name descname"><span class="pre">assert_content_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">head</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strict</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_markup</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/content_kind.html#assert_content_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.content_kind.assert_content_kind" title="Link to this definition">¶</a></dt>
 <dd><p>Raise <a class="reference internal" href="#graze.content_kind.ContentKindMismatch" title="graze.content_kind.ContentKindMismatch"><code class="xref py py-class docutils literal notranslate"><span class="pre">ContentKindMismatch</span></code></a> unless <code class="docutils literal notranslate"><span class="pre">head</span></code> looks like <code class="docutils literal notranslate"><span class="pre">expect_kind</span></code>.</p>
 <p>The rule, branch by branch:</p>
 <ul class="simple">
@@ -371,16 +376,24 @@ hundred KB of sign-in page);</p></li>
 share link resolves to (see <a class="reference internal" href="graze.share_links.html#graze.share_links.ShareLinkKind" title="graze.share_links.ShareLinkKind"><code class="xref py py-class docutils literal notranslate"><span class="pre">graze.share_links.ShareLinkKind</span></code></a> <code class="docutils literal notranslate"><span class="pre">ARCHIVE</span></code>);</p></li>
 <li><p>a recognised media family that <strong>disagrees</strong> with <code class="docutils literal notranslate"><span class="pre">expect_kind</span></code> is refused — the
 assertion is against what was asked for, not merely against “not a web page”;</p></li>
-<li><p><strong>except audio against video</strong>, allowed both ways (see the module docstring);</p></li>
-<li><p>an <strong>unrecognised</strong> payload passes.</p></li>
+<li><p><strong>except audio against video</strong>, allowed both ways unless <code class="docutils literal notranslate"><span class="pre">strict</span></code> (see the module
+docstring);</p></li>
+<li><p>an <strong>unrecognised</strong> payload passes, unless <code class="docutils literal notranslate"><span class="pre">strict</span></code>.</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>head</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span>) – The leading bytes of the payload (see <a class="reference internal" href="#graze.content_kind.SNIFF_BYTES" title="graze.content_kind.SNIFF_BYTES"><code class="xref py py-data docutils literal notranslate"><span class="pre">SNIFF_BYTES</span></code></a>).</p></li>
-<li><p><strong>expect_kind</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The declared kind — typically image/video/audio/json.</p></li>
+<li><p><strong>expect_kind</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span>) – The declared kind — typically image/video/audio/json — or several,
+any one of which will do.</p></li>
 <li><p><strong>url</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Included in the message when given, so an operator can tell <em>which</em> fetch was
 refused without correlating logs.</p></li>
+<li><p><strong>strict</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Refuse what is not recognised (an empty payload included), and do not
+take audio for video or video for audio: name both to accept both. This
+checks the head only and does not bind a demuxer, so a caller of ffmpeg
+should still restrict its formats and protocols.</p></li>
+<li><p><strong>allow_markup</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span>) – Accept a text-based image (SVG) as an <code class="docutils literal notranslate"><span class="pre">image</span></code>. Defaults to
+<code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">strict</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -395,12 +408,38 @@ refused without correlating logs.</p></li>
 <span class="gr">graze.content_kind.ContentKindMismatch</span>: <span class="n">expected video bytes, got an archive...</span>
 </pre></div>
 </div>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">assert_content_kind</span><span class="p">(</span><span class="sa">b</span><span class="s1">'#EXTM3U'</span><span class="p">,</span> <span class="n">expect_kind</span><span class="o">=</span><span class="p">(</span><span class="s1">'image'</span><span class="p">,</span> <span class="s1">'video'</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">    </span><span class="o">...</span>
+<span class="gr">graze.content_kind.ContentKindMismatch</span>: <span class="n">expected image or video bytes, got unrecognised bytes...</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="graze.content_kind.is_markup">
+<span class="sig-prename descclassname"><span class="pre">graze.content_kind.</span></span><span class="sig-name descname"><span class="pre">is_markup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">head</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/content_kind.html#is_markup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.content_kind.is_markup" title="Link to this definition">¶</a></dt>
+<dd><p>True iff the payload is text that opens with a tag (SVG, HTML, any XML).</p>
+<p>Tells a text-based image from a binary one: both are family <code class="docutils literal notranslate"><span class="pre">'image'</span></code>, but an SVG
+can reference other files.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">is_markup</span><span class="p">(</span><span class="sa">b</span><span class="s1">'&lt;svg xmlns="http://www.w3.org/2000/svg"&gt;'</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_markup</span><span class="p">(</span><span class="sa">b</span><span class="s1">'</span><span class="se">\x89</span><span class="s1">PNG</span><span class="se">\r\n\x1a\n</span><span class="s1">'</span><span class="p">)</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="graze.content_kind.kind_checked">
-<span class="sig-prename descclassname"><span class="pre">graze.content_kind.</span></span><span class="sig-name descname"><span class="pre">kind_checked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chunks</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/content_kind.html#kind_checked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.content_kind.kind_checked" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">graze.content_kind.</span></span><span class="sig-name descname"><span class="pre">kind_checked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chunks</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strict</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_markup</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/graze/content_kind.html#kind_checked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#graze.content_kind.kind_checked" title="Link to this definition">¶</a></dt>
 <dd><p>Wrap a byte stream so its head is asserted <strong>before any chunk escapes</strong>.</p>
+<p>The keyword arguments are <a class="reference internal" href="#graze.content_kind.assert_content_kind" title="graze.content_kind.assert_content_kind"><code class="xref py py-func docutils literal notranslate"><span class="pre">assert_content_kind()</span></code></a>’s.</p>
 <p>Buffers until it holds at least <a class="reference internal" href="#graze.content_kind.SNIFF_BYTES" title="graze.content_kind.SNIFF_BYTES"><code class="xref py py-data docutils literal notranslate"><span class="pre">SNIFF_BYTES</span></code></a>, runs <a class="reference internal" href="#graze.content_kind.assert_content_kind" title="graze.content_kind.assert_content_kind"><code class="xref py py-func docutils literal notranslate"><span class="pre">assert_content_kind()</span></code></a>,
 and only then starts yielding. Checking before yielding — rather than after the stream
 drains — is what makes the guard independent of the consumer: it holds even for one
@@ -519,6 +558,7 @@ re-emitted as one buffered piece:</p>
 <li><a class="reference internal" href="#graze.content_kind.ContentKindMismatch"><code class="docutils literal notranslate"><span class="pre">ContentKindMismatch</span></code></a></li>
 <li><a class="reference internal" href="#graze.content_kind.SNIFF_BYTES"><code class="docutils literal notranslate"><span class="pre">SNIFF_BYTES</span></code></a></li>
 <li><a class="reference internal" href="#graze.content_kind.assert_content_kind"><code class="docutils literal notranslate"><span class="pre">assert_content_kind()</span></code></a></li>
+<li><a class="reference internal" href="#graze.content_kind.is_markup"><code class="docutils literal notranslate"><span class="pre">is_markup()</span></code></a></li>
 <li><a class="reference internal" href="#graze.content_kind.kind_checked"><code class="docutils literal notranslate"><span class="pre">kind_checked()</span></code></a></li>
 <li><a class="reference internal" href="#graze.content_kind.sniff_content_family"><code class="docutils literal notranslate"><span class="pre">sniff_content_family()</span></code></a></li>
 </ul>
@@ -532,7 +572,7 @@ re-emitted as one buffered piece:</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=58a49d66"></script>
+</div><script src="../_static/documentation_options.js?v=7815078d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
