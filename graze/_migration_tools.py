@@ -129,24 +129,27 @@ def _names_not_taken(rootdir, taken) -> list:
 
 
 #: Errors that say nothing about a name: the disk is full, or too many files are open.
-_NOT_ABOUT_A_NAME = {errno.ENOSPC, errno.EMFILE, errno.ENFILE}
+_NOT_ABOUT_A_NAME = {errno.ENOSPC, errno.EDQUOT, errno.EMFILE, errno.ENFILE}
 
 
 def _mkdir_beside(root) -> str:
     """A new empty folder beside ``root``, its name as long: the same paths fit in it."""
     parent, name = os.path.split(root)
+    length = len(os.fsencode(name))  # the limits count bytes
     for _ in range(100):
-        folder = os.path.join(parent, "".join(choices(ascii_lowercase, k=len(name))))
+        folder = os.path.join(parent, "".join(choices(ascii_lowercase, k=length)))
         try:
             os.mkdir(folder)
             return folder
         except FileExistsError:
             continue
-    raise FileExistsError(f"No free name of {len(name)} letters in {parent}")
+    raise FileExistsError(f"No free name of {length} letters in {parent}")
 
 
-def _obstacles(root, keys) -> Iterator[str]:
+def _obstacles(root, bak_root, keys) -> Iterator[str]:
     """Why the files of ``root``, cached for the urls ``keys``, cannot all be migrated.
+
+    They will be read from ``bak_root``, where a path is longer.
 
     The new names are tried out with empty files in a folder beside ``root``, removed
     after: only the file system knows how long a name may be and which are the same to it.
@@ -156,6 +159,12 @@ def _obstacles(root, keys) -> Iterator[str]:
             open(os.path.join(root, path), "rb").close()
         except OSError as error:
             yield f"cannot be read ({error.strerror}): {path!a}"
+        try:
+            os.stat(os.path.join(bak_root, path))
+        except FileNotFoundError:
+            pass  # as it should be: nothing is there yet
+        except OSError as error:
+            yield f"cannot be read in {bak_root} ({error.strerror}): {path!a}"
 
     trial = _mkdir_beside(root)
     try:
@@ -186,7 +195,7 @@ def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
     if os.path.lexists(bak_root):
         raise FileExistsError(f"{bak_root} is in the way: move an earlier backup first")
 
-    obstacles = sorted(_obstacles(src_root, keys))
+    obstacles = sorted(_obstacles(src_root, bak_root, keys))
     if obstacles:
         raise RuntimeError(
             f"{src_root} cannot be migrated as it is, and nothing was changed. Move or "

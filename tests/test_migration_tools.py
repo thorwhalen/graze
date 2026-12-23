@@ -198,21 +198,36 @@ def test_a_name_that_becomes_too_long_stops_it_before_it_starts(old_cache):
     _refused_unchanged(old_cache, 2, "too long")
 
 
-def test_a_path_that_becomes_too_long_stops_it_before_it_starts(old_cache):
+def _add_a_path_as_long_as_can_be(root, *, less=0, start="https/example.org"):
     if os.name == "nt":
         pytest.skip("depends on a setting of Windows")
-    longest = os.pathconf(old_cache, "PC_PATH_MAX") - 1  # one is for the final zero
-    path = "https/example.org"
-    room = longest - len(str(old_cache)) - 1 - len(path) - len("/grazed")
+    longest = os.pathconf(root, "PC_PATH_MAX") - 1 - less  # one is for the final zero
+    path = start
+    room = longest - len(os.fsencode(root)) - 1 - len(path) - len("/grazed")
     while room > 0:  # folders of 100 letters, and one of what is left (2 to 101)
         letters = 100 if room > 102 else room - 1
         path, room = f"{path}/{'n' * letters}", room - 1 - letters
     path += "/grazed"
     try:
-        _add(old_cache, path)
+        _add(root, path)
     except OSError:
         pytest.skip("the file system stops before its own limit")
-    _refused_unchanged(old_cache, 2, "too long")
+
+
+@pytest.mark.parametrize("name", ["cache", "\u30ad\u30e3\u30c3\u30b7\u30e5" * 4])
+def test_a_path_that_becomes_too_long_stops_it_before_it_starts(old_cache, name):
+    root = old_cache.rename(old_cache.with_name(name))
+    _add_a_path_as_long_as_can_be(root, less=5)
+    _refused_unchanged(root, 2, "cannot be written .*too long")
+
+
+def test_a_path_too_long_for_the_backup_stops_it_before_it_starts(old_cache):
+    # version 1 names no file "grazed": the new path is no longer than the old one
+    cache = old_cache.with_name("first")
+    cache.mkdir()
+    _add_a_path_as_long_as_can_be(cache, less=2)
+    said = _refused_unchanged(cache, 1, "cannot be read in .*first_bak .*too long")
+    assert "Move or" in said
 
 
 def test_the_longest_name_that_fits_is_migrated(tmp_path, old_cache):
