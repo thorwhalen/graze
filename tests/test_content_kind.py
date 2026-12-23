@@ -278,7 +278,7 @@ SVG = b'<svg xmlns="http://www.w3.org/2000/svg">'
 VISUAL = ("image", "video")
 
 
-@pytest.mark.parametrize("head", [PNG, JPEG, MP4, WEBM, M4A])
+@pytest.mark.parametrize("head", [PNG, JPEG, MP4, WEBM])
 def test_strict_accepts_any_of_the_families(head):
     assert b"".join(kind_checked([head], expect_kind=VISUAL, strict=True)) == head
 
@@ -291,6 +291,9 @@ def test_strict_accepts_any_of_the_families(head):
         b"ffconcat version 1.0\nfile /some/file\n",
         b"plain text",
         b'{"a": 1}',
+        b"ID3\x04\0\0\0\0\0\0ffconcat version 1.0\nfile x\n",
+        WAV,
+        M4A,
         ZIP,
         GOOGLE_SIGNIN_HEAD,
         SVG,
@@ -320,3 +323,15 @@ def test_several_families_without_strict_still_pass_unknown():
         assert_content_kind(ZIP, expect_kind=iter(VISUAL))
     with pytest.raises(ValueError):
         assert_content_kind(PNG, expect_kind=())
+
+
+def test_audio_is_accepted_strictly_when_named():
+    assert_content_kind(M4A, expect_kind=("audio", "video"), strict=True)
+
+
+@pytest.mark.parametrize(
+    "head", [SVG, b"<!DOCTYPE svg PUBLIC 'x'>" + SVG, b"<!-- " + b"x" * 600]
+)
+def test_refusing_markup_reaches_kind_checked(head):
+    with pytest.raises(ContentKindMismatch):
+        list(kind_checked([head], expect_kind="image", allow_markup=False))

@@ -415,7 +415,8 @@ def assert_content_kind(
       share link resolves to (see :class:`graze.share_links.ShareLinkKind` ``ARCHIVE``);
     - a recognised media family that **disagrees** with ``expect_kind`` is refused — the
       assertion is against what was asked for, not merely against "not a web page";
-    - **except audio against video**, allowed both ways (see the module docstring);
+    - **except audio against video**, allowed both ways unless ``strict`` (see the module
+      docstring);
     - an **unrecognised** payload passes, unless ``strict``.
 
     Args:
@@ -424,7 +425,10 @@ def assert_content_kind(
             any one of which will do.
         url: Included in the message when given, so an operator can tell *which* fetch was
             refused without correlating logs.
-        strict: Refuse what is not recognised (an empty payload included).
+        strict: Refuse what is not recognised (an empty payload included), and do not
+            take audio for video or video for audio: name both to accept both. This
+            checks the head only and does not bind a demuxer, so a caller of ffmpeg
+            should still restrict its formats and protocols.
         allow_markup: Accept a text-based image (SVG) as an ``image``. Defaults to
             ``not strict``.
 
@@ -452,6 +456,11 @@ def assert_content_kind(
     family = sniff_content_family(head)
     where = f" from {url}" if url else ""
     if family is None:
+        if not allow_markup and "image" in kinds and is_markup(head):
+            raise ContentKindMismatch(
+                f"expected {wanted} bytes{where}, got text markup that may be an SVG.",
+                expect_kind=expect_kind,
+            )
         if not strict:
             return
         raise ContentKindMismatch(
@@ -459,8 +468,12 @@ def assert_content_kind(
             f"refuses what it cannot name.",
             expect_kind=expect_kind,
         )
+    # Strict takes no audio for video (or the reverse): a tag such as ID3 reads as
+    # audio and can sit in front of anything.
     accepted = family in kinds or (
-        family in _CONTAINER_AMBIGUOUS and not _CONTAINER_AMBIGUOUS.isdisjoint(kinds)
+        not strict
+        and family in _CONTAINER_AMBIGUOUS
+        and not _CONTAINER_AMBIGUOUS.isdisjoint(kinds)
     )
     if accepted:
         if allow_markup or family != "image" or not is_markup(head):
