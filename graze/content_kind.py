@@ -31,7 +31,7 @@ something genuine:
   exotic-but-legitimate codec must not be refused merely because this table has not heard
   of it. A caller handing the bytes to something that *interprets* unknown formats (a
   media demuxer opens playlists that name other files) passes ``strict=True`` instead.
-- **Audio and video are not distinguished.** Magic bytes identify a *container*, and
+- **Audio and video are not distinguished** (unless ``strict``: name both to accept both). Magic bytes identify a *container*, and
   ISO-BMFF, Matroska and Ogg all carry audio-only and video streams alike — an audio-only
   ``.mp4`` opens with an ``ftyp`` a table cannot tell from a video's. Deciding needs the
   track list. Refusing on that evidence would reject real audio, which is strictly worse
@@ -456,7 +456,13 @@ def assert_content_kind(
     family = sniff_content_family(head)
     where = f" from {url}" if url else ""
     if family is None:
-        if not allow_markup and "image" in kinds and is_markup(head):
+        # A head of blanks, or UTF-16 without its mark, could still open an SVG.
+        if (
+            not allow_markup
+            and "image" in kinds
+            and head
+            and (not head.strip() or is_markup(head.replace(b"\0", b"")))
+        ):
             raise ContentKindMismatch(
                 f"expected {wanted} bytes{where}, got text markup that may be an SVG.",
                 expect_kind=expect_kind,

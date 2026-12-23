@@ -335,3 +335,11 @@ def test_audio_is_accepted_strictly_when_named():
 def test_refusing_markup_reaches_kind_checked(head):
     with pytest.raises(ContentKindMismatch):
         list(kind_checked([head], expect_kind="image", allow_markup=False))
+
+
+@pytest.mark.parametrize(
+    "head", [b" " * 512 + SVG, SVG.decode().encode("utf-16-be")]
+)
+def test_refusing_markup_is_not_dodged_by_blanks_or_utf16(head):
+    with pytest.raises(ContentKindMismatch):
+        list(kind_checked([head], expect_kind="image", allow_markup=False))
