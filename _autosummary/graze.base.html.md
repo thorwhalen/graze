@@ -175,7 +175,7 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 To be used when the request to get the contents of a url failed
 
-### graze.base.graze(url, cache=None, , cache_key=None, source=None, key_ingress=None, refresh=False, max_age=None, return_key=False, rootdir=None, return_filepaths=None)
+### graze.base.graze(url, cache=None, `*`, cache_key=None, source=None, key_ingress=None, refresh=False, max_age=None, return_key=False, rootdir=None, return_filepaths=None)
 
 Get the contents of the url (persisting the results in a local file or cache,
 for next time you’ll ask for it)
@@ -520,7 +520,7 @@ Dropbox folder link, so it needs dl=1 and comes back as a ZIP), register an
 adapter with `graze.add_share_link_resolver` and let `special_url_routes`
 dispatch to it.
 
-### graze.base.url_to_filepath(url, rootdir='/home/runner/.cache/graze', , download=None)
+### graze.base.url_to_filepath(url, rootdir='/home/runner/.cache/graze', `*`, download=None)
 
 Get the file path for the url.
 

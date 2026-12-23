@@ -63,7 +63,7 @@ This module is dependency-free and network-free, like [`graze.share_links`](graz
 | [`ContentKindMismatch`](#graze.content_kind.ContentKindMismatch)([message, family, ...])   | The fetched bytes are not the kind of thing that was asked for.   |
 |------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
 
-### *exception* graze.content_kind.ContentKindMismatch(message='', , family=None, expect_kind=None)
+### *exception* graze.content_kind.ContentKindMismatch(message='', `*`, family=None, expect_kind=None)
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -88,7 +88,7 @@ How many leading bytes are enough to classify a payload. Every signature this mo
 knows lives well inside the first 64; the margin absorbs a BOM plus leading whitespace
 on a text-shaped payload.
 
-### graze.content_kind.assert_content_kind(head, , expect_kind, url=None)
+### graze.content_kind.assert_content_kind(head, `*`, expect_kind, url=None)
 
 Raise [`ContentKindMismatch`](#graze.content_kind.ContentKindMismatch) unless `head` looks like `expect_kind`.
 
@@ -121,7 +121,7 @@ Traceback (most recent call last):
 graze.content_kind.ContentKindMismatch: expected video bytes, got an archive...
 ```
 
-### graze.content_kind.kind_checked(chunks, , expect_kind, url=None)
+### graze.content_kind.kind_checked(chunks, `*`, expect_kind, url=None)
 
 Wrap a byte stream so its head is asserted **before any chunk escapes**.
 

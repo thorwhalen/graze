@@ -97,19 +97,19 @@ Ports a fetch may target. `None` (passed as `allow_ports`) allows any port.
 Wall-clock budget for the whole fetch, redirects and body included, in seconds.
 Raise it with `max_bytes`: the defaults together assume about 1.7 MB/s.
 
-### *exception* graze.guarded.FetchFailed(message='', , url=None, address=None)
+### *exception* graze.guarded.FetchFailed(message='', `*`, url=None, address=None)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError), [`OSError`](https://docs.python.org/3/builtins/exceptions.html#OSError)
 
 The target was allowed but the network part failed (refused, reset, TLS…).
 
-### *exception* graze.guarded.FetchLimitExceeded(message='', , url=None, address=None)
+### *exception* graze.guarded.FetchLimitExceeded(message='', `*`, url=None, address=None)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError)
 
 The fetch ran over its byte, time, or redirect budget.
 
-### *exception* graze.guarded.GuardedFetchError(message='', , url=None, address=None)
+### *exception* graze.guarded.GuardedFetchError(message='', `*`, url=None, address=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
@@ -160,13 +160,13 @@ The whole (remaining) body.
 
 the final URL, after redirects
 
-### *exception* graze.guarded.HTTPStatusError(message, , status, url)
+### *exception* graze.guarded.HTTPStatusError(message, `*`, status, url)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError)
 
 The server answered with an error status (4xx or 5xx).
 
-### *exception* graze.guarded.UnsafeTarget(message='', , url=None, address=None)
+### *exception* graze.guarded.UnsafeTarget(message='', `*`, url=None, address=None)
 
 Bases: [`GuardedFetchError`](#graze.guarded.GuardedFetchError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 

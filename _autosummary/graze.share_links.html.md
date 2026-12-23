@@ -207,7 +207,7 @@ offers **no** URL that downloads it – listing it needs an API credential.
 True
 ```
 
-### *exception* graze.share_links.ShareLinkResolutionError(message='', , url=None, provider=None)
+### *exception* graze.share_links.ShareLinkResolutionError(message='', `*`, url=None, provider=None)
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -241,7 +241,7 @@ a host that an HTML body there may be the content.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### graze.share_links.direct_download_url(url, , resolvers=None)
+### graze.share_links.direct_download_url(url, `*`, resolvers=None)
 
 The URL to actually fetch, or raise [`ShareLinkResolutionError`](#graze.share_links.ShareLinkResolutionError).
 
@@ -457,7 +457,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`ResolvedShareLink`](#graze.share_links.ResolvedShareLink)]
 
-### graze.share_links.resolve_share_url(url, , resolvers=None)
+### graze.share_links.resolve_share_url(url, `*`, resolvers=None)
 
 Describe what a share URL denotes and how (or whether) to fetch it.
 

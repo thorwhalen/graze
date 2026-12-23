@@ -39,7 +39,7 @@ For more info on design and implementation, see:
 | [`add_exception`](#graze.graze_exceptional.add_exception)(cache_or_rootdir, url, filepath, \*) | Add an exceptional URL to the cache's exceptions file. |
 | [`list_exceptions`](#graze.graze_exceptional.list_exceptions)(cache_or_rootdir, \*[, ...])       | List exceptional URLs in a cache.                      |
 
-### graze.graze_exceptional.add_exception(cache_or_rootdir, url, filepath, , exceptions_filename='_exceptions.json')
+### graze.graze_exceptional.add_exception(cache_or_rootdir, url, filepath, `*`, exceptions_filename='_exceptions.json')
 
 Add an exceptional URL to the cache’s exceptions file.
 
@@ -75,7 +75,7 @@ True
 >>> os.rmdir(cache_dir)
 ```
 
-### graze.graze_exceptional.graze_cache(cache_or_rootdir, , exceptions=None, url_to_cache_key=None)
+### graze.graze_exceptional.graze_cache(cache_or_rootdir, `*`, exceptions=None, url_to_cache_key=None)
 
 Create or wrap a cache with exceptional URL support.
 
@@ -117,7 +117,7 @@ Create or wrap a cache with exceptional URL support.
 >>> cache = graze_cache(my_cache, exceptions=exceptions)
 ```
 
-### graze.graze_exceptional.list_exceptions(cache_or_rootdir, , exceptions_filename='_exceptions.json', show_paths=False)
+### graze.graze_exceptional.list_exceptions(cache_or_rootdir, `*`, exceptions_filename='_exceptions.json', show_paths=False)
 
 List exceptional URLs in a cache.
 

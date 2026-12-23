@@ -2,11 +2,10 @@
 
 > Cache (a tiny part of) the internet
 
-
 ## Pages
 
-- [graze](index.html.md): Cache (a tiny part of) the internet. &#96;graze&#96; is a URL-to-bytes download cache for Python: ask for a ...
-- [API reference](api.html.md): | &#96;graze&#96;   | Getting stuff from the internet (and caching locally, automatically)   |
+- [graze](index.html.md): Cache (a tiny part of) the internet. graze is a URL-to-bytes download cache for Python: ask for a UR...
+- [API reference](api.html.md): | graze | Getting stuff from the internet (and caching locally, automatically) |
 - [graze](_autosummary/graze.html.md): Getting stuff from the internet (and caching locally, automatically)
 - [graze.base](_autosummary/graze.base.html.md): Base functionality
 - [graze.content_kind](_autosummary/graze.content_kind.html.md): What the bytes actually turned out to be — magic-byte sniffing and kind assertion.
@@ -14,8 +13,8 @@
 - [graze.guarded](_autosummary/graze.guarded.html.md): Guarded fetch with a pinned transport — an SSRF-safe GET for caller-supplied URLs.
 - [graze.media](_autosummary/graze.media.html.md): Fetch one media file from a URL someone pasted: share link resolved, fetch guarded, bytes checked.
 - [graze.share_links](_autosummary/graze.share_links.html.md): Pure (network-free) resolution of cloud share links to direct-download URLs.
-- [graze.util](_autosummary/graze.util.html.md): | &#96;add_special_url_route&#96;(condition, ...)             | Add a special url route, i.e. a function tha...
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 04:52 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [graze.util](_autosummary/graze.util.html.md): | add_special_url_route(condition, ...) | Add a special url route, i.e. a function that downloads a ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 06:29 UTC from commit 2784b84 on branch master, for graze...
 
 ## Optional
 

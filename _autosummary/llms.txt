@@ -2,7 +2,6 @@
 
 > Cache (a tiny part of) the internet
 
-
 ## Pages in this subsection
 
 - [graze](graze.html.md): Getting stuff from the internet (and caching locally, automatically)
@@ -12,7 +11,7 @@
 - [graze.guarded](graze.guarded.html.md): Guarded fetch with a pinned transport — an SSRF-safe GET for caller-supplied URLs.
 - [graze.media](graze.media.html.md): Fetch one media file from a URL someone pasted: share link resolved, fetch guarded, bytes checked.
 - [graze.share_links](graze.share_links.html.md): Pure (network-free) resolution of cloud share links to direct-download URLs.
-- [graze.util](graze.util.html.md): | &#96;add_special_url_route&#96;(condition, ...)             | Add a special url route, i.e. a function tha...
+- [graze.util](graze.util.html.md): | add_special_url_route(condition, ...) | Add a special url route, i.e. a function that downloads a ...
 
 ## Optional
 

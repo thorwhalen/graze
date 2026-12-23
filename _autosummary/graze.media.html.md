@@ -133,7 +133,7 @@ A file name safe to keep and show: no path, no control or format characters, bou
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### graze.media.fetch_media(url, , expect_kind=None, refuse=('html', 'archive'), resolvers=None, lookups=None, sink=None, \*\*guarded_open_options)
+### graze.media.fetch_media(url, `*`, expect_kind=None, refuse=('html', 'archive'), resolvers=None, lookups=None, sink=None, \*\*guarded_open_options)
 
 Fetch the one file `url` points at (a share link or a plain URL).
 

@@ -36,11 +36,11 @@ for a specific condition on the url.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### graze.util.bytes_of_url_content(url, , file=None, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.bytes_of_url_content(url, `*`, file=None, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
 
 Download url contents into a `file` object, or return bytes if `file` is None.
 
-### graze.util.chks_of_url_contents(url, , chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.chks_of_url_contents(url, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
 
 Yield chunks of a url’s contents.
 
@@ -73,7 +73,7 @@ You can also choose a different log function:
 hello logging this
 ```
 
-### graze.util.download_from_google_drive(url, file=None, , chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', skip_virus_scan_confirmation_page=False)
+### graze.util.download_from_google_drive(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)', skip_virus_scan_confirmation_page=False)
 
 Download a file from a Google Drive URL.
 Will write the downloaded contents bytes to `file`, which can be a local file path
@@ -86,7 +86,7 @@ can be downloaded. A *folder* url, or a Google Workspace document (docs, sheets,
 slides, forms), raises `ShareLinkResolutionError` – see
 `google_drive_download_url`.
 
-### graze.util.download_from_share_link(url, file=None, , chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.download_from_share_link(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
 
 Resolve a share link to its direct-download URL, then download that.
 
@@ -104,11 +104,11 @@ as a single ZIP holding every member. Check
 
 Download a url’s contents, using a special url route.
 
-### graze.util.download_url_contents(url, file=None, , chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
+### graze.util.download_url_contents(url, file=None, `*`, chk_size=1024, user_agent='Wget/1.16 (linux-gnu)')
 
 Download url contents into a `file` object, or return bytes if `file` is None.
 
-### graze.util.get_content_size(url, , default=None)
+### graze.util.get_content_size(url, `*`, default=None)
 
 Get the content size of a url, if available, without downloading the content.
 
@@ -133,7 +133,7 @@ Make `dirpath` (`~` expanded) if it is missing, asking the user first if `ask_fi
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### graze.util.human_readable_bytes(num_of_bytes, , approx_marker='~', n_digits=4, base=1000, units=('B', 'KB', 'MB', 'GB', 'TB', 'PB'))
+### graze.util.human_readable_bytes(num_of_bytes, `*`, approx_marker='~', n_digits=4, base=1000, units=('B', 'KB', 'MB', 'GB', 'TB', 'PB'))
 
 Convert a number of bytes into a human-readable format with units.
 
@@ -196,7 +196,7 @@ units.
 
 The last (innermost) translation of `arg` by `method` in a stack of wrapped stores.
 
-### graze.util.inner_most_key(store, arg, , method='_id_of_key')
+### graze.util.inner_most_key(store, arg, `*`, method='_id_of_key')
 
 The last (innermost) translation of `arg` by `method` in a stack of wrapped stores.
 
@@ -243,7 +243,7 @@ Check if a url is a special url, i.e. if it has a special url route.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### graze.util.last_element(iterable, , default=None)
+### graze.util.last_element(iterable, `*`, default=None)
 
 Returns the last element of an iterable, or a default if the iterable is empty.
 
@@ -273,7 +273,7 @@ Shortens a long URL by directly calling the TinyURL API endpoint.
 * **Return type:**
   [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### graze.util.unravel_key(store, arg, , method='_id_of_key')
+### graze.util.unravel_key(store, arg, `*`, method='_id_of_key')
 
 Yield the successive translations of `arg` by `method` through a stack of wrapped stores.
 
