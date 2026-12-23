@@ -44,11 +44,12 @@ SPELLINGS = {
     "dot": lambda root: os.path.join(str(root), "."),
     "relative": lambda root: "cache" + os.sep,
     "through a link": lambda root: _link(root.parent / "link", root),
-    "beside a link": lambda root: os.path.join(
-        _link(root.parent / "elsewhere" / "link", root), "..", "cache"
-    ),
     "home": lambda root: os.path.join("~", "cache", ""),
 }
+if os.name != "nt":  # Windows drops ".." from the text, so this names another folder there
+    SPELLINGS["beside a link"] = lambda root: os.path.join(
+        _link(root.parent / "elsewhere" / "link", root), "..", "cache"
+    )
 
 
 @pytest.mark.parametrize("spelling", SPELLINGS)
