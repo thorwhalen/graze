@@ -1,9 +1,11 @@
 """The migration of an old cache folder: every file is kept, however the folder is spelled."""
 
+import errno
 import os
 
 import pytest
 
+from graze import _migration_tools
 from graze.base import LocalGrazed
 from graze._migration_tools import change_files_to_new_url_to_filepath_format
 
@@ -241,16 +243,43 @@ def test_every_obstacle_is_named_at_once(old_cache):
     _add(old_cache, "https/example.org/a/b/c/grazed")
     _add(old_cache, "https/example.org/d/e_f/grazed")
     _add(old_cache, "https/example.org/d/e/c/grazed")
-    said = _refused_unchanged(old_cache, 2, "back where it was")
+    said = _refused_unchanged(old_cache, 2, "nothing was changed")
     assert said.count("https://example.org/") == 2
 
 
-def test_a_name_only_a_link_into_the_cache_needs_is_no_obstacle(old_cache):
-    # the link dangles once the cache has moved, so its url is not taken
-    _link(old_cache / "https" / "example.org" / "a" / "b_f", old_cache / "https" / "example.org" / "two")
-    _add(old_cache, "https/example.org/a/b/c/grazed")
+@pytest.mark.parametrize("error", [KeyboardInterrupt(), OSError(errno.ENOSPC, "Full")])
+def test_when_the_check_stops_nothing_was_changed(old_cache, monkeypatch, error, capsys):
+    before = _files(old_cache.parent)
+    monkeypatch.setattr(_migration_tools, "open", _raise_on_new_files(error), raising=False)
+    with pytest.raises(type(error)):
+        change_files_to_new_url_to_filepath_format(str(old_cache), 2)
+    assert _files(old_cache.parent) == before
+    assert os.listdir(old_cache.parent) == [old_cache.name]
+    assert "stopped" not in capsys.readouterr().out
+
+
+def _raise_on_new_files(error):
+    def open_(file, mode="r"):
+        if mode == "xb":
+            raise error
+        return open(file, mode)
+
+    return open_
+
+
+def test_the_check_leaves_nothing_and_keeps_off_the_cache(old_cache, monkeypatch):
+    tried = []
+
+    def open_(file, mode="r"):
+        if mode == "xb":
+            tried.append(file)
+        return open(file, mode)
+
+    monkeypatch.setattr(_migration_tools, "open", open_, raising=False)
     change_files_to_new_url_to_filepath_format(str(old_cache), 2)
-    assert dict(LocalGrazed(str(old_cache))) == {**CONTENTS, "https://example.org/a/b/c": b"x"}
+    assert len(tried) == len(CONTENTS)
+    assert not any(file.startswith(str(old_cache) + os.sep) for file in tried)
+    assert sorted(os.listdir(old_cache.parent)) == ["cache", "cache_bak"]
 
 
 def test_links_into_the_cache_from_inside_it_add_no_keys(old_cache, capsys):

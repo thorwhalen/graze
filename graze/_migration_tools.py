@@ -2,9 +2,12 @@
 Migration tools
 """
 
+import errno
 import os
 import shutil
 from collections.abc import Iterator
+from random import choices
+from string import ascii_lowercase
 
 from graze.base import (
     pjoin,
@@ -125,31 +128,50 @@ def _names_not_taken(rootdir, taken) -> list:
     return sorted(names - taken - parents)
 
 
-def _obstacles(new_root, bak_root, keys) -> Iterator[str]:
-    """Why the files of ``bak_root``, cached for the urls ``keys``, cannot all go in ``new_root``.
+#: Errors that say nothing about a name: the disk is full, or too many files are open.
+_NOT_ABOUT_A_NAME = {errno.ENOSPC, errno.EMFILE, errno.ENFILE}
 
-    The names are tried out with empty files in ``new_root``, which is made and removed: only
-    the file system knows how long a name may be and which ones are the same to it.
-    """
-    for path in LocalFiles(bak_root):
+
+def _mkdir_beside(root) -> str:
+    """A new empty folder beside ``root``, its name as long: the same paths fit in it."""
+    parent, name = os.path.split(root)
+    for _ in range(100):
+        folder = os.path.join(parent, "".join(choices(ascii_lowercase, k=len(name))))
         try:
-            open(os.path.join(bak_root, path), "rb").close()
+            os.mkdir(folder)
+            return folder
+        except FileExistsError:
+            continue
+    raise FileExistsError(f"No free name of {len(name)} letters in {parent}")
+
+
+def _obstacles(root, keys) -> Iterator[str]:
+    """Why the files of ``root``, cached for the urls ``keys``, cannot all be migrated.
+
+    The new names are tried out with empty files in a folder beside ``root``, removed
+    after: only the file system knows how long a name may be and which are the same to it.
+    """
+    for path in LocalFiles(root):
+        try:
+            open(os.path.join(root, path), "rb").close()
         except OSError as error:
             yield f"cannot be read ({error.strerror}): {path!a}"
 
-    os.mkdir(new_root)
+    trial = _mkdir_beside(root)
     try:
         for key in keys:
             path = url_to_localpath(key)
             try:
-                _ensure_dirs_of_file_exists(os.path.join(new_root, path))
-                open(os.path.join(new_root, path), "xb").close()
+                _ensure_dirs_of_file_exists(os.path.join(trial, path))
+                open(os.path.join(trial, path), "xb").close()
             except (FileExistsError, NotADirectoryError, IsADirectoryError):
                 yield f"needs a file or folder name another url needs too: {key!a}"
             except OSError as error:
+                if error.errno in _NOT_ABOUT_A_NAME:
+                    raise
                 yield f"cannot be written as {path!a} ({error.strerror}): {key!a}"
     finally:
-        shutil.rmtree(new_root)
+        shutil.rmtree(trial)
 
 
 def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
@@ -159,10 +181,17 @@ def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
     if not os.path.isdir(src_root):
         raise NotADirectoryError(src_root)
     old_grazer = _get_old_grazer(src_root, old_grazer)
-    list(old_grazer(src_root))  # a key of another version raises here, not halfway
+    keys = list(old_grazer(src_root))  # a key of another version raises here
     bak_root = src_root + "_bak"
     if os.path.lexists(bak_root):
         raise FileExistsError(f"{bak_root} is in the way: move an earlier backup first")
+
+    obstacles = sorted(_obstacles(src_root, keys))
+    if obstacles:
+        raise RuntimeError(
+            f"{src_root} cannot be migrated as it is, and nothing was changed. Move or "
+            f"rename these first:\n" + "\n".join(obstacles)
+        )
 
     print(f"moving {src_root} to {bak_root}")
     os.rename(src_root, bak_root)  # whole: nothing is copied, so nothing is missed
@@ -170,17 +199,12 @@ def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
         # Listed while src_root is not there: a link to it adds nothing on the way
         old = old_grazer(bak_root)
         keys = list(old)
-        obstacles = sorted(_obstacles(src_root, bak_root, keys))
-        if obstacles:
-            os.rename(bak_root, src_root)
-        else:
-            not_taken = _names_not_taken(bak_root, LocalFiles(bak_root))
-            os.mkdir(src_root)
-            print(
-                f"Copy backup files of {bak_root} to {src_root} using current url2path "
-                f"mapping"
-            )
-            LocalGrazed(src_root).update((key, old[key]) for key in keys)
+        not_taken = _names_not_taken(bak_root, LocalFiles(bak_root))
+        os.mkdir(src_root)
+        print(
+            f"Copy backup files of {bak_root} to {src_root} using current url2path mapping"
+        )
+        LocalGrazed(src_root).update((key, old[key]) for key in keys)
     except BaseException:
         print(
             f"The migration stopped. Every file is in {bak_root}: to go back, remove "
@@ -188,11 +212,6 @@ def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
         )
         raise
 
-    if obstacles:
-        raise RuntimeError(
-            f"{src_root} cannot be migrated as it is, and is back where it was. Move or "
-            f"rename these first:\n" + "\n".join(obstacles)
-        )
     if not_taken:
         print(
             f"{len(not_taken)} files are in the backup only (hidden, links, unreadable):"
