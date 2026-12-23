@@ -132,17 +132,24 @@ def _names_not_taken(rootdir, taken) -> list:
 _NOT_ABOUT_A_NAME = {errno.ENOSPC, errno.EDQUOT, errno.EMFILE, errno.ENFILE}
 
 
-def _mkdir_beside(root) -> str:
-    """A new empty folder beside ``root``, its name as long: the same paths fit in it."""
+def _mkdir_beside(root) -> tuple:
+    """A new folder beside ``root``, and an empty one in it (or itself) whose path is as
+    long as that of ``root``: the same paths fit in it."""
     parent, name = os.path.split(root)
-    length = len(os.fsencode(name))  # the limits count bytes
+    # The limit of a path counts bytes. That of a name may count letters, so a name of
+    # many bytes becomes several folders.
+    length = len(os.fsencode(name))
     for _ in range(100):
-        folder = os.path.join(parent, "".join(choices(ascii_lowercase, k=length)))
+        letters = choices(ascii_lowercase, k=length)
+        letters[199 : length - 1 : 200] = os.sep * len(range(199, length - 1, 200))
+        names = "".join(letters)
+        top = os.path.join(parent, names.split(os.sep)[0])
         try:
-            os.mkdir(folder)
-            return folder
+            os.mkdir(top)
         except FileExistsError:
             continue
+        os.makedirs(os.path.join(parent, names), exist_ok=True)
+        return top, os.path.join(parent, names)
     raise FileExistsError(f"No free name of {length} letters in {parent}")
 
 
@@ -166,7 +173,7 @@ def _obstacles(root, bak_root, keys) -> Iterator[str]:
         except OSError as error:
             yield f"cannot be read in {bak_root} ({error.strerror}): {path!a}"
 
-    trial = _mkdir_beside(root)
+    top, trial = _mkdir_beside(root)
     try:
         for key in keys:
             path = url_to_localpath(key)
@@ -180,7 +187,7 @@ def _obstacles(root, bak_root, keys) -> Iterator[str]:
                     raise
                 yield f"cannot be written as {path!a} ({error.strerror}): {key!a}"
     finally:
-        shutil.rmtree(trial)
+        shutil.rmtree(top)
 
 
 def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:

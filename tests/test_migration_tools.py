@@ -2,6 +2,7 @@
 
 import errno
 import os
+from pathlib import Path
 
 import pytest
 
@@ -221,13 +222,35 @@ def test_a_path_that_becomes_too_long_stops_it_before_it_starts(old_cache, name)
     _refused_unchanged(root, 2, "cannot be written .*too long")
 
 
-def test_a_path_too_long_for_the_backup_stops_it_before_it_starts(old_cache):
-    # version 1 names no file "grazed": the new path is no longer than the old one
-    cache = old_cache.with_name("first")
-    cache.mkdir()
-    _add_a_path_as_long_as_can_be(cache, less=2)
-    said = _refused_unchanged(cache, 1, "cannot be read in .*first_bak .*too long")
-    assert "Move or" in said
+def test_a_path_too_long_for_the_backup_stops_it_before_it_starts(tmp_path):
+    """The new path fits (two letters more), the one in the backup does not (four more)."""
+    if os.name == "nt":
+        pytest.skip("depends on a setting of Windows")
+    end = "/cache/https/example.org/two"
+    longest = os.pathconf(tmp_path, "PC_PATH_MAX") - 1
+    room = longest - 2 - len(os.fsencode(tmp_path)) - len(end)
+    deep = str(tmp_path)
+    while room > 0:
+        letters = 100 if room > 102 else room - 1
+        deep, room = f"{deep}/{'n' * letters}", room - 1 - letters
+    file = Path(deep + end)
+    try:
+        file.parent.mkdir(parents=True)
+        file.write_bytes(b"x")
+    except OSError:
+        pytest.skip("the file system stops before its own limit")
+    _refused_unchanged(file.parents[2], 1, "cannot be read in .*cache_bak .*too long")
+
+
+@pytest.mark.parametrize("name", ["\u30ad" * 100, "\u00e9" * 200, "n" * 251])
+def test_a_cache_with_a_long_name_is_migrated(tmp_path, old_cache, name):
+    try:
+        root = old_cache.rename(tmp_path / name)
+    except OSError:
+        pytest.skip("this file system counts the bytes of a name")
+    change_files_to_new_url_to_filepath_format(str(root), 2)
+    assert dict(LocalGrazed(str(root))) == CONTENTS
+    assert {p.name for p in tmp_path.iterdir()} == {name, f"{name}_bak"}
 
 
 def test_the_longest_name_that_fits_is_migrated(tmp_path, old_cache):
