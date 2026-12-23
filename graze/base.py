@@ -286,7 +286,9 @@ def _filepath_in_cache(
     # A store that maps its keys knows where it puts this one: a path in its rootdir
     filepath = inner_most_key(cache, cache_key)
     if isinstance(filepath, str) and (
-        os.path.isabs(filepath) or filepath.startswith(str(rootdir))
+        os.path.isabs(filepath)
+        or filepath != cache_key
+        and filepath.startswith(ensure_slash_suffix(str(rootdir)))
     ):
         return filepath
     return os.path.join(rootdir, cache_key)

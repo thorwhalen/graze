@@ -12,7 +12,12 @@ import pytest
 from dol import Files, wrap_kvs
 
 from graze import ContentKindMismatch, Graze, GrazeWithDataRefresh, graze
-from graze.base import Internet, LocalGrazed, url_to_file_download
+from graze.base import (
+    Internet,
+    LocalGrazed,
+    _filepath_in_cache,
+    url_to_file_download,
+)
 from graze.graze_exceptional import graze_cache
 
 URL = "https://example.org/data.csv"
@@ -114,10 +119,27 @@ def test_max_age_in_a_store_with_a_relative_folder(tmp_path, source, monkeypatch
     (tmp_path / "relative").mkdir()
     store = LocalGrazed("relative")
     kwargs = dict(cache_key=lambda url: url, source=source, max_age=AN_HOUR)
-    for n, cache in enumerate([store, store, graze_cache(store, exceptions={})]):
+    other = graze_cache(store, exceptions={"https://example.org/other": __file__})
+    for n, cache in enumerate([store, store, other]):
         assert graze(URL, cache, **kwargs) == str(n + 1).encode()
         assert os.path.isfile(graze(URL, cache, return_key=True, **kwargs))
         _make_older(tmp_path, 2 * AN_HOUR)
+
+
+class _PlainKeys(dict):
+    """Keeps its keys as they are, in files of ``rootdir``."""
+
+    def __init__(self, rootdir):
+        super().__init__()
+        self.rootdir = rootdir
+
+
+@pytest.mark.parametrize("rootdir, key", [("data", "data.csv"), ("data/", "data/x.csv")])
+def test_a_key_that_looks_like_the_folder_is_not_taken_for_a_path(source, rootdir, key):
+    cache = graze_cache(
+        _PlainKeys(rootdir), exceptions={"https://example.org/other": __file__}
+    )
+    assert _filepath_in_cache(cache, key) == os.path.join(rootdir, key)
 
 
 class _Down:
