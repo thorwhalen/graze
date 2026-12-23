@@ -200,9 +200,12 @@ def test_a_path_that_becomes_too_long_stops_it_before_it_starts(old_cache):
     if os.name == "nt":
         pytest.skip("depends on a setting of Windows")
     longest = os.pathconf(old_cache, "PC_PATH_MAX") - 1  # one is for the final zero
-    path = "https/example.org/"
+    path = "https/example.org"
     room = longest - len(str(old_cache)) - 1 - len(path) - len("/grazed")
-    path += ("n/" * room)[: room - 1] + "n/grazed"
+    while room > 0:  # folders of 100 letters, and one of what is left (2 to 101)
+        letters = 100 if room > 102 else room - 1
+        path, room = f"{path}/{'n' * letters}", room - 1 - letters
+    path += "/grazed"
     try:
         _add(old_cache, path)
     except OSError:
