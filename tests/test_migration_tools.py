@@ -171,8 +171,21 @@ def test_a_name_needed_as_a_file_and_as_a_folder_stops_it_before_it_starts(old_c
     # .../a/b_f (a file) and .../a/b/c (in the folder b_f)
     _add(old_cache, "https/example.org/a/b_f/grazed")
     _add(old_cache, "https/example.org/a/b/c/grazed")
-    said = _refused_unchanged(old_cache, 2, "as a file and as a folder")
-    assert "https://example.org/a/b_f" in said and "https://example.org/a/b/c" in said
+    said = _refused_unchanged(old_cache, 2, "cannot be migrated as it is")
+    assert "https://example.org/a/b_f" in said or "https://example.org/a/b/c" in said
+
+
+@pytest.mark.parametrize("name", ["B", "e\u0301"])
+def test_names_that_are_one_to_the_file_system_stop_it_too(tmp_path, old_cache, name):
+    other = {"B": "b", "e\u0301": "\u00e9"}[name]
+    _add(old_cache, f"https/example.org/a/{name}_f/grazed")
+    _add(old_cache, f"https/example.org/a/{other}/c/grazed")
+    (tmp_path / name).touch()
+    if (tmp_path / other).exists():  # this file system does not tell them apart
+        _refused_unchanged(old_cache, 2, "cannot be migrated as it is")
+    else:
+        change_files_to_new_url_to_filepath_format(str(old_cache), 2)
+        assert len(LocalGrazed(str(old_cache))) == len(CONTENTS) + 2
 
 
 def test_a_name_that_becomes_too_long_stops_it_before_it_starts(old_cache):
@@ -180,6 +193,20 @@ def test_a_name_that_becomes_too_long_stops_it_before_it_starts(old_cache):
         pytest.skip("Windows limits the whole path, not one name")
     long_name = "n" * 254  # as a folder it takes two characters more
     _add(old_cache, f"https/example.org/{long_name}/x/grazed")
+    _refused_unchanged(old_cache, 2, "too long")
+
+
+def test_a_path_that_becomes_too_long_stops_it_before_it_starts(old_cache):
+    if os.name == "nt":
+        pytest.skip("depends on a setting of Windows")
+    longest = os.pathconf(old_cache, "PC_PATH_MAX") - 1  # one is for the final zero
+    path = "https/example.org/"
+    room = longest - len(str(old_cache)) - 1 - len(path) - len("/grazed")
+    path += ("n/" * room)[: room - 1] + "n/grazed"
+    try:
+        _add(old_cache, path)
+    except OSError:
+        pytest.skip("the file system stops before its own limit")
     _refused_unchanged(old_cache, 2, "too long")
 
 
@@ -211,8 +238,16 @@ def test_every_obstacle_is_named_at_once(old_cache):
     _add(old_cache, "https/example.org/a/b/c/grazed")
     _add(old_cache, "https/example.org/d/e_f/grazed")
     _add(old_cache, "https/example.org/d/e/c/grazed")
-    said = _refused_unchanged(old_cache, 2, "nothing was changed")
-    assert "a/b_f" in said and "d/e_f" in said
+    said = _refused_unchanged(old_cache, 2, "back where it was")
+    assert said.count("https://example.org/") == 2
+
+
+def test_a_name_only_a_link_into_the_cache_needs_is_no_obstacle(old_cache):
+    # the link dangles once the cache has moved, so its url is not taken
+    _link(old_cache / "https" / "example.org" / "a" / "b_f", old_cache / "https" / "example.org" / "two")
+    _add(old_cache, "https/example.org/a/b/c/grazed")
+    change_files_to_new_url_to_filepath_format(str(old_cache), 2)
+    assert dict(LocalGrazed(str(old_cache))) == {**CONTENTS, "https://example.org/a/b/c": b"x"}
 
 
 def test_links_into_the_cache_from_inside_it_add_no_keys(old_cache, capsys):
