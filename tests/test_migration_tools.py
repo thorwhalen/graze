@@ -150,3 +150,89 @@ def test_links_are_named_unless_their_files_are_taken(old_cache, capsys):
     said = capsys.readouterr().out
     assert "1 files are in the backup only" in said
     assert ascii(os.path.join("https", "into", "grazed")) in said
+
+
+def _add(root, path, content=b"x"):
+    file = root / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(content)
+    return file
+
+
+def _refused_unchanged(root, version, match):
+    before = _files(root.parent)
+    with pytest.raises(RuntimeError, match=match) as refusal:
+        change_files_to_new_url_to_filepath_format(str(root), version)
+    assert _files(root.parent) == before
+    return str(refusal.value)
+
+
+def test_a_name_needed_as_a_file_and_as_a_folder_stops_it_before_it_starts(old_cache):
+    # .../a/b_f (a file) and .../a/b/c (in the folder b_f)
+    _add(old_cache, "https/example.org/a/b_f/grazed")
+    _add(old_cache, "https/example.org/a/b/c/grazed")
+    said = _refused_unchanged(old_cache, 2, "as a file and as a folder")
+    assert "https://example.org/a/b_f" in said and "https://example.org/a/b/c" in said
+
+
+def test_a_name_that_becomes_too_long_stops_it_before_it_starts(old_cache):
+    if os.name == "nt":
+        pytest.skip("Windows limits the whole path, not one name")
+    long_name = "n" * 254  # as a folder it takes two characters more
+    _add(old_cache, f"https/example.org/{long_name}/x/grazed")
+    _refused_unchanged(old_cache, 2, "too long")
+
+
+def test_the_longest_name_that_fits_is_migrated(tmp_path, old_cache):
+    if os.name == "nt":
+        pytest.skip("Windows limits the whole path, not one name")
+    url = "https://example.org/" + "n" * 253 + "/x"
+    _add(old_cache, url.replace("://", "/") + "/grazed")
+    change_files_to_new_url_to_filepath_format(str(old_cache), 2)
+    assert dict(LocalGrazed(str(old_cache))) == {**CONTENTS, url: b"x"}
+
+
+def test_a_file_that_cannot_be_read_stops_it_before_it_starts(old_cache):
+    file = _add(old_cache, "https/example.org/secret/grazed")
+    file.chmod(0)
+    try:
+        if os.access(file, os.R_OK):
+            pytest.skip("this user reads every file")
+        with pytest.raises(RuntimeError, match="cannot be read.*secret"):
+            change_files_to_new_url_to_filepath_format(str(old_cache), 2)
+    finally:
+        file.chmod(0o600)
+    assert file.read_bytes() == b"x"
+    assert not old_cache.with_name("cache_bak").exists()
+
+
+def test_every_obstacle_is_named_at_once(old_cache):
+    _add(old_cache, "https/example.org/a/b_f/grazed")
+    _add(old_cache, "https/example.org/a/b/c/grazed")
+    _add(old_cache, "https/example.org/d/e_f/grazed")
+    _add(old_cache, "https/example.org/d/e/c/grazed")
+    said = _refused_unchanged(old_cache, 2, "nothing was changed")
+    assert "a/b_f" in said and "d/e_f" in said
+
+
+def test_links_into_the_cache_from_inside_it_add_no_keys(old_cache, capsys):
+    # They lead to a folder that only the new cache has. Many of them, so that some are
+    # listed after its files are written, whatever the order.
+    names = [f"https/{letter}" for letter in "abcdefghijklmnopqrstuvwxyz"]
+    for name in names:
+        _link(old_cache / name, old_cache / "https" / "example.org_f")
+    change_files_to_new_url_to_filepath_format(str(old_cache), 2)
+    assert dict(LocalGrazed(str(old_cache))) == CONTENTS
+    said = capsys.readouterr().out
+    assert all(ascii(os.path.join(*name.split("/"))) in said for name in names)
+
+
+def test_a_folder_with_files_of_both_versions_is_told_of_version_1_first(tmp_path, old_cache):
+    first = tmp_path / "first"
+    url = "https://example.org/grazed"
+    _add(first, "https/example.org/grazed", b"g")
+    _add(first, "https/example.org/two", b"2")
+    said = _refused_unchanged(first, None, "old_grazer=1")
+    assert said.index("old_grazer=1") < said.index("move the files that do not belong")
+    change_files_to_new_url_to_filepath_format(str(first), 1)
+    assert dict(LocalGrazed(str(first))) == {url: b"g", "https://example.org/two": b"2"}

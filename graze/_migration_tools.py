@@ -2,7 +2,10 @@
 Migration tools
 """
 
+import errno
 import os
+from collections.abc import Iterator
+
 from graze.base import (
     pjoin,
     wrap_kvs,
@@ -12,6 +15,7 @@ from graze.base import (
     DFLT_GRAZE_DIR,
     Files,
     LocalGrazed,
+    url_to_localpath,
 )
 
 
@@ -79,8 +83,10 @@ def _get_old_grazer(src_root=DFLT_GRAZE_DIR, old_grazer=None):
         elif not is_a_version_3_graze_folder(src_root):
             if True in is_version_2:
                 raise RuntimeError(
-                    f"Some files of this folder are named 'grazed' (version 2) and some "
-                    f"are not: move those that do not belong, or give old_grazer: {src_root}"
+                    f"Some files of this folder are named 'grazed', as all are in version "
+                    f"2, and some are not. If it is a version 1 cache with urls that end in "
+                    f"/grazed, give old_grazer=1; if not, move the files that do not "
+                    f"belong: {src_root}"
                 )
             return LocalGrazedVersion01
         else:
@@ -118,6 +124,42 @@ def _names_not_taken(rootdir, taken) -> list:
     return sorted(names - taken - parents)
 
 
+def _is_too_long(root, path) -> bool:
+    """Whether the file system refuses ``path`` under ``root``, or a name in it, for its length."""
+    for candidate in (path, *path.split("/")):
+        try:
+            os.lstat(os.path.join(root, candidate))
+        except OSError as error:
+            if error.errno == errno.ENAMETOOLONG:
+                return True
+    return False
+
+
+def _obstacles(src_root, keys) -> Iterator[str]:
+    """Why the files of ``src_root``, cached for the urls ``keys``, cannot all be moved."""
+    for path in LocalFiles(src_root):
+        try:
+            open(os.path.join(src_root, path), "rb").close()
+        except OSError as error:
+            yield f"cannot be read ({error.strerror}): {path!a}"
+
+    key_of, folders = {}, {}
+    for key in keys:
+        path = url_to_localpath(key)
+        if path in key_of:
+            yield f"need the same file: {key_of[path]!a} and {key!a}"
+        key_of[path] = key
+        while path := os.path.dirname(path):
+            folders.setdefault(path, key)
+        if _is_too_long(src_root, url_to_localpath(key)):
+            yield f"needs a name too long for this system: {key!a}"
+    for path in key_of.keys() & folders.keys():
+        yield (
+            f"need one name as a file and as a folder: {key_of[path]!a} and "
+            f"{folders[path]!a}"
+        )
+
+
 def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
     if not src_root:
         raise ValueError("src_root is empty: name the folder to migrate")
@@ -125,7 +167,13 @@ def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
     if not os.path.isdir(src_root):
         raise NotADirectoryError(src_root)
     old_grazer = _get_old_grazer(src_root, old_grazer)
-    list(old_grazer(src_root))  # a key of another version raises here, not halfway
+    keys = list(old_grazer(src_root))  # a key of another version raises here
+    obstacles = sorted(_obstacles(src_root, keys))
+    if obstacles:
+        raise RuntimeError(
+            f"{src_root} cannot be migrated as it is, and nothing was changed. "
+            f"Move or rename these first:\n" + "\n".join(obstacles)
+        )
     bak_root = src_root + "_bak"
     if os.path.lexists(bak_root):
         raise FileExistsError(f"{bak_root} is in the way: move an earlier backup first")
@@ -133,16 +181,19 @@ def _migrate_versions(src_root=DFLT_GRAZE_DIR, old_grazer=None) -> None:
     print(f"moving {src_root} to {bak_root}")
     os.rename(src_root, bak_root)  # whole: nothing is copied, so nothing is missed
     try:
-        os.mkdir(src_root)
+        # Listed while src_root is not there: a link to it adds nothing on the way
+        old = old_grazer(bak_root)
+        keys = list(old)
         not_taken = _names_not_taken(bak_root, LocalFiles(bak_root))
+        os.mkdir(src_root)
         print(
             f"Copy backup files of {bak_root} to {src_root} using current url2path mapping"
         )
-        LocalGrazed(src_root).update(old_grazer(bak_root))
+        LocalGrazed(src_root).update((key, old[key]) for key in keys)
     except BaseException:
         print(
             f"The migration stopped. Every file is in {bak_root}: to go back, remove "
-            f"{src_root} and rename {bak_root} to {src_root}"
+            f"{src_root} (if it is there) and rename {bak_root} to {src_root}"
         )
         raise
 
