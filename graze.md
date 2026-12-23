@@ -1,4 +1,4 @@
-> built 2026-12-23 13:10 UTC from a11f164 (master) · graze 0.1.63. Details: build_info.json
+> built 2026-12-23 13:16 UTC from 56d9fa9 (master) · graze 0.1.64. Details: build_info.json
 
 # index.html.md
 
@@ -2808,16 +2808,18 @@ It is where the page’s form leads, or `url` with the page’s `confirm` token 
 
 # About this build
 
-This documentation was built on **2026-12-23 13:10 UTC** from commit a11f164 on branch master, for **graze 0.1.63** (from pyproject.toml).
+This documentation was built on **2026-12-23 13:16 UTC** from commit 56d9fa9 on branch master, for **graze 0.1.64** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.64) is behind the latest release on PyPI (0.1.65): `pip install graze` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a11f164c7acb5711cd559305de5ce76f422ac307 |
+| Commit              | 56d9fa9e1164f54938e1220b78f7b613ae7c8620 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2828,9 +2830,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/graze                                                              |
-| Run          | 51339999362                                                                   |
+| Run          | 51341251892                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | a11f164c7acb5711cd559305de5ce76f422ac307 (in the history of the built commit) |
+| Event commit | 56d9fa9e1164f54938e1220b78f7b613ae7c8620 (in the history of the built commit) |
 
 ## Tools
 
@@ -2855,13 +2857,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.63, the same as the documented version.
+Latest release: 0.1.65, newer than the documented version (0.1.64).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/graze && cd graze
-git checkout a11f164c7acb5711cd559305de5ce76f422ac307
+git checkout 56d9fa9e1164f54938e1220b78f7b613ae7c8620
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
